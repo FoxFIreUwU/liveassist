@@ -1,0 +1,82 @@
+{
+  "build": {
+    "devPath": "../frontend",
+    "distDir": "../frontend",
+    "withGlobalTauri": true
+  },
+  "package": {
+    "productName": "LiveAssist",
+    "version": "1.0.0"
+  },
+  "tauri": {
+    "allowlist": {
+      "all": false,
+      "window": {
+        "startDragging": true,
+        "maximize": true,
+        "unmaximize": true
+      },
+      "clipboard": {
+        "writeText": true
+      },
+      "dialog": {
+        "all": false,
+        "open": true
+      }
+    },
+    "bundle": {
+      "active": true,
+      "targets": [
+        "nsis"
+      ],
+      "resources": [
+        "vr/live_vr.py",
+        "vr/icon.png"
+      ],
+      "identifier": "com.foxfire.streamassist",
+      "copyright": "Copyright © 2026 FoxFire Teams. MIT License",
+      "icon": [
+        "icons/32x32.png",
+        "icons/128x128.png",
+        "icons/128x128@2x.png",
+        "icons/icon.icns",
+        "icons/icon.ico"
+      ],
+      "shortDescription": "Live Assist — программа для стримеров",
+      "windows": {
+        "nsis": {
+          "compression": "zlib",
+          "installMode": "currentUser",
+          "languages": [
+            "Russian"
+          ],
+          "displayLanguageSelector": false,
+          "sidebarImage": "./windows/sidebar.bmp",
+          "headerImage": "./windows/header.bmp",
+          "installerIcon": "icons/icon.ico",
+          "license": "./windows/license.txt",
+          "customLanguageFiles": {
+            "Russian": "./windows/Russian.nsh"
+          }
+        }
+      }
+    },
+    "security": {
+      "csp": null
+    },
+    "windows": [
+      {
+        "label": "main",
+        "title": "Live Assist",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1000,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": false,
+        "center": true
+      }
+    ]
+  }
+}

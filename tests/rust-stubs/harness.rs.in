@@ -1,0 +1,444 @@
+#![allow(dead_code, unused_imports, unused_variables, unused_mut)]
+// Заглушки вокруг НАСТОЯЩИХ flows/ и memecoins/ (проверка типов и сквозной прогон). Проект подключается через #[path].
+const SRC: &str = "@SRC@";
+
+pub mod config {
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+    use serde_json::Value;
+    static STORE: Mutex<Option<HashMap<PathBuf, Value>>> = Mutex::new(None);
+    pub(crate) fn load_json(dir: &Path, file: &str) -> Value {
+        let p = dir.join(file);
+        let g = STORE.lock().unwrap();
+        if let Some(v) = g.as_ref().and_then(|m| m.get(&p)) { return v.clone(); }
+        if p.exists() { let _ = std::fs::remove_file(&p); } // «повреждённый файл отложен»
+        Value::Null
+    }
+    pub(crate) fn save_json(dir: &Path, file: &str, v: &Value) -> Result<(), String> {
+        STORE.lock().unwrap().get_or_insert_with(HashMap::new).insert(dir.join(file), v.clone());
+        Ok(())
+    }
+}
+pub mod events {
+    use std::sync::Mutex;
+    #[derive(Debug, Clone)] pub struct RedemptionInfo { pub id: String, pub reward_id: String, pub title: String, pub cost: u64, pub user_name: String, pub user_login: String, pub user_input: String, pub status: String }
+    pub struct EventItem; pub struct Totals;
+    #[derive(Default)] pub struct EventLog { pub notes: Mutex<Vec<String>> }
+    impl EventLog { pub fn note(&self, text: String, ts: u64) -> (EventItem, Totals) { self.notes.lock().unwrap().push(text); (EventItem, Totals) } }
+    pub fn announce(app: &tauri::AppHandle, item: EventItem, totals: Totals) {}
+}
+pub mod connections {
+    use serde::Serialize;
+    #[derive(Debug, Clone, PartialEq, Serialize)] pub struct Status { pub state: &'static str, pub message: Option<String>, pub detail: Option<String> }
+    pub mod twitch_rewards {
+        use crate::state::SharedState;
+        use tauri::AppHandle;
+        #[derive(Clone)] pub struct Reward { pub id: String, pub title: String, pub cost: u64, pub enabled: bool, pub manageable: bool }
+        pub fn cached(state: &SharedState) -> Option<Vec<Reward>> { Some(state.rewards.lock().unwrap().clone()) }
+        pub(crate) fn require_login(state: &SharedState) -> Result<(), String> { Ok(()) }
+        pub(crate) async fn manageable_now(app: &AppHandle, state: &SharedState, reward_id: &str) -> Option<bool> {
+            state.rewards.lock().unwrap().iter().find(|r| r.id == reward_id).map(|r| r.manageable)
+        }
+        pub(crate) async fn change_status(app: &AppHandle, state: &SharedState, redemption_id: &str, api: &str, local: &str) -> Result<(), String> {
+            state.closed.lock().unwrap().push((redemption_id.to_string(), api.to_string()));
+            Ok(())
+        }
+    }
+}
+pub mod memealerts {
+    use std::sync::Mutex;
+    use crate::state::SharedState;
+    #[path = "@SRC@/memealerts/engine.rs"] pub mod engine;
+    use engine::{Failure, Outcome};
+    pub static GRANTS: Mutex<Vec<String>> = Mutex::new(Vec::new()); // «start ник монеты» / «end ник»
+    pub static ANSWERS: Mutex<Vec<(String, Outcome)>> = Mutex::new(Vec::new());
+    pub static DELAY_MS: Mutex<u64> = Mutex::new(0);
+    pub static LIST: Mutex<Vec<engine::Supporter>> = Mutex::new(Vec::new()); // что «отдаёт» список зрителей
+    pub static FOUND: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new()); // (ник, номер) для поиска по нику
+    pub(crate) fn credentials(state: &SharedState) -> Option<(String, String)> {
+        let c = state.lock_conn();
+        match (c.secrets.memealerts_token.clone(), c.secrets.memealerts_streamer_id.clone()) { (Some(t), Some(i)) => Some((t, i)), _ => None }
+    }
+    pub(crate) async fn grant(token: &str, streamer_id: &str, nick: &str, coins: u64) -> Outcome {
+        GRANTS.lock().unwrap().push(format!("start {} {}", nick, coins));
+        std::thread::sleep(std::time::Duration::from_millis(*DELAY_MS.lock().unwrap()));
+        let out = ANSWERS.lock().unwrap().iter().find(|a| a.0 == nick).map(|a| a.1.clone()).unwrap_or(Outcome::NotFound);
+        GRANTS.lock().unwrap().push(format!("end {}", nick));
+        out
+    }
+    // выдача по номеру: ответ берётся из ANSWERS по номеру, по умолчанию «выдано»
+    pub(crate) async fn grant_to(token: &str, streamer_id: &str, supporter_id: &str, coins: u64) -> Outcome {
+        GRANTS.lock().unwrap().push(format!("start {} {}", supporter_id, coins));
+        std::thread::sleep(std::time::Duration::from_millis(*DELAY_MS.lock().unwrap()));
+        let out = ANSWERS.lock().unwrap().iter().find(|a| a.0 == supporter_id).map(|a| a.1.clone()).unwrap_or(Outcome::Granted);
+        GRANTS.lock().unwrap().push(format!("end {}", supporter_id));
+        out
+    }
+    pub(crate) async fn find_by_nick(token: &str, nick: &str) -> Result<engine::Lookup, Failure> {
+        let found = FOUND.lock().unwrap().iter().find(|f| f.0 == nick).map(|f| f.1.clone());
+        Ok(match found { Some(id) => engine::Lookup::Found(id), None => engine::Lookup::NotFound })
+    }
+    pub(crate) async fn list_supporters(token: &str) -> Result<(Vec<engine::Supporter>, bool), Failure> {
+        Ok((LIST.lock().unwrap().clone(), false))
+    }
+}
+pub mod rewards_draft {
+    #[path = "@SRC@/rewards_draft/engine.rs"] pub mod engine;
+}
+pub mod state {
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex, MutexGuard};
+    use std::sync::atomic::AtomicBool;
+    use crate::connections::{twitch_rewards::Reward, Status};
+    use crate::events::EventLog;
+    pub struct UiFlags { pub overlay_hidden: bool, pub alerts_muted: bool }
+    pub struct Secrets { pub memealerts_token: Option<String>, pub memealerts_streamer_id: Option<String> }
+    pub struct ConnData { pub secrets: Secrets, pub memealerts: Status }
+    #[derive(Default)] pub struct Hub { pub alerts: Mutex<Vec<String>> }
+    impl Hub {
+        pub fn publish_alert(&self, json: String) { self.alerts.lock().unwrap().push(json); }
+        pub fn publish_fx(&self, json: String) {}
+        pub fn publish_fx_audio(&self, loud: String, quiet: Option<String>) {}
+        pub fn media_register(&self, path: &str) -> Option<String> { None }
+    }
+    pub struct AppState {
+        pub data_dir: PathBuf, pub overlay: Arc<Hub>, pub conn: Mutex<ConnData>, pub ui: Mutex<UiFlags>, pub events: EventLog,
+        pub flows: crate::flows::FlowsService, pub memecoins: crate::memecoins::MemecoinsService,
+        pub rewards: Mutex<Vec<Reward>>, pub closed: Mutex<Vec<(String, String)>>, pub _x: AtomicBool,
+    }
+    pub type SharedState = Arc<AppState>;
+    impl AppState {
+        pub fn lock_conn(&self) -> MutexGuard<'_, ConnData> { self.conn.lock().unwrap() }
+        pub fn lock_ui(&self) -> MutexGuard<'_, UiFlags> { self.ui.lock().unwrap() }
+    }
+}
+#[path = "@SRC@/flows/mod.rs"] pub mod flows;
+#[path = "@SRC@/memecoins/mod.rs"] pub mod memecoins;
+
+fn main() {}
+
+#[cfg(test)]
+mod harness {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use serde_json::{json, Value};
+    use tauri::{async_runtime, AppHandle, State};
+    use crate::connections::{twitch_rewards::Reward, Status};
+    use crate::events::RedemptionInfo;
+    use crate::memealerts::engine::Outcome;
+    use crate::state::*;
+
+    // тесты делят общие переменные заглушек: идут по одному
+    static ONE: Mutex<()> = Mutex::new(());
+
+    fn rw(id: &str, title: &str, manageable: bool) -> Reward { Reward { id: id.into(), title: title.into(), cost: 100, enabled: true, manageable } }
+    fn world(name: &str, connected: bool, rewards: Vec<Reward>) -> (AppHandle, SharedState) {
+        let dir = std::env::temp_dir().join(format!("sa-stub-{}-{}", name, std::process::id()));
+        let st = Arc::new(AppState {
+            data_dir: dir.clone(), overlay: Arc::new(Hub::default()),
+            conn: Mutex::new(ConnData {
+                secrets: Secrets { memealerts_token: if connected { Some("tok".into()) } else { None }, memealerts_streamer_id: if connected { Some("sid".into()) } else { None } },
+                memealerts: Status { state: "off", message: None, detail: None } }),
+            ui: Mutex::new(UiFlags { overlay_hidden: false, alerts_muted: false }), events: Default::default(),
+            flows: flows::FlowsService::load(&dir), memecoins: memecoins::MemecoinsService::load(&dir),
+            rewards: Mutex::new(rewards), closed: Mutex::new(vec![]), _x: Default::default(),
+        });
+        memealerts::GRANTS.lock().unwrap().clear();
+        memealerts::ANSWERS.lock().unwrap().clear();
+        *memealerts::DELAY_MS.lock().unwrap() = 0;
+        memealerts::LIST.lock().unwrap().clear();
+        memealerts::FOUND.lock().unwrap().clear();
+        (AppHandle, st)
+    }
+    fn info(id: &str, reward_id: &str, title: &str) -> RedemptionInfo {
+        RedemptionInfo { id: id.into(), reward_id: reward_id.into(), title: title.into(), cost: 100, user_name: "Фокс".into(), user_login: "fox".into(), user_input: String::new(), status: "unfulfilled".into() }
+    }
+    // Выкуп «Мем» → Выдать мемкоины (n) → выдано: Выполнено / не выдано: Вернуть баллы
+    fn scenario(reward: &str, coins: u32) -> Value {
+        json!({ "sc": [ { "name": "Монеты", "on": true,
+            "nodes": [
+                { "id": "n1", "t": "trigger", "p": { "reward": reward } },
+                { "id": "n2", "t": "coins", "p": { "coins": coins } },
+                { "id": "n3", "t": "done" }, { "id": "n4", "t": "refund" } ],
+            "links": [ { "a": "n1", "k": 0, "b": "n2" }, { "a": "n2", "k": 0, "b": "n3" }, { "a": "n2", "k": 1, "b": "n4" } ] } ] })
+    }
+    fn install(st: &SharedState, raw: Value) { flows::flows_save(State(st), raw).unwrap(); }
+    fn notes(st: &SharedState) -> String { st.events.notes.lock().unwrap().join(" | ") }
+    fn closed(st: &SharedState) -> Vec<(String, String)> { st.closed.lock().unwrap().clone() }
+
+    #[test]
+    fn granted_closes_as_fulfilled() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("ok", true, vec![rw("rw1", "Мем", true)]);
+        memealerts::ANSWERS.lock().unwrap().push(("Фокс".into(), Outcome::Granted));
+        install(&st, scenario("Мем", 50));
+        assert!(flows::on_redemption(&app, &st, &info("red1", "rw1", "Мем")));
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start Фокс 50", "end Фокс"]);
+        assert_eq!(closed(&st), vec![("red1".to_string(), "FULFILLED".to_string())]);
+        assert!(notes(&st).contains("Фокс получил 50 шт."), "{}", notes(&st));
+    }
+
+    #[test]
+    fn not_found_goes_to_the_refund_branch_and_tries_both_nicks() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("nf", true, vec![rw("rw1", "Мем", true)]);
+        install(&st, scenario("Мем", 50));
+        flows::on_redemption(&app, &st, &info("red2", "rw1", "Мем"));
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start Фокс 50", "end Фокс", "start fox 50", "end fox"]);
+        assert_eq!(closed(&st), vec![("red2".to_string(), "CANCELED".to_string())]);
+        assert!(notes(&st).contains("не найден"), "{}", notes(&st));
+    }
+
+    #[test]
+    fn refusals_do_not_grant_and_take_the_not_granted_exit() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        // MemeAlerts не подключён
+        let (app, st) = world("off", false, vec![rw("rw1", "Мем", true)]);
+        install(&st, scenario("Мем", 50));
+        flows::on_redemption(&app, &st, &info("red3", "rw1", "Мем"));
+        async_runtime::join_all();
+        assert!(memealerts::GRANTS.lock().unwrap().is_empty());
+        assert_eq!(closed(&st), vec![("red3".to_string(), "CANCELED".to_string())]);
+        assert!(notes(&st).contains("не подключён"), "{}", notes(&st));
+        // награда создана не в StreamAssist
+        let (app, st) = world("foreign", true, vec![rw("rw1", "Мем", false)]);
+        install(&st, scenario("Мем", 50));
+        flows::on_redemption(&app, &st, &info("red4", "rw1", "Мем"));
+        async_runtime::join_all();
+        assert!(memealerts::GRANTS.lock().unwrap().is_empty());
+        assert!(notes(&st).contains("не создана в StreamAssist"), "{}", notes(&st));
+        // выкуп уже закрыт
+        let (app, st) = world("done", true, vec![rw("rw1", "Мем", true)]);
+        install(&st, scenario("Мем", 50));
+        let mut i = info("red5", "rw1", "Мем");
+        i.status = "fulfilled".into();
+        flows::on_redemption(&app, &st, &i);
+        async_runtime::join_all();
+        assert!(memealerts::GRANTS.lock().unwrap().is_empty());
+        assert!(notes(&st).contains("уже закрыт"), "{}", notes(&st));
+    }
+
+    #[test]
+    fn repeated_event_grants_once_and_the_second_run_stops_without_touching_the_redemption() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("dup", true, vec![rw("rw1", "Мем", true)]);
+        memealerts::ANSWERS.lock().unwrap().push(("Фокс".into(), Outcome::Granted));
+        *memealerts::DELAY_MS.lock().unwrap() = 40;
+        install(&st, scenario("Мем", 50));
+        let i = info("red6", "rw1", "Мем");
+        flows::on_redemption(&app, &st, &i);
+        flows::on_redemption(&app, &st, &i);
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert_eq!(g.iter().filter(|l| l.starts_with("start")).count(), 1, "{:?}", g);
+        assert_eq!(closed(&st), vec![("red6".to_string(), "FULFILLED".to_string())]); // второй запуск баллы НЕ вернул
+        assert!(notes(&st).contains("уже ставилась в очередь"), "{}", notes(&st));
+    }
+
+    #[test]
+    fn table_and_scenario_grants_share_one_queue_and_never_overlap() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("queue", true, vec![rw("rw1", "Сценарий", true), rw("rw2", "Таблица", true)]);
+        for n in ["Фокс", "Лиса", "Волк", "Заяц"] {
+            memealerts::ANSWERS.lock().unwrap().push((n.into(), Outcome::Granted));
+        }
+        *memealerts::DELAY_MS.lock().unwrap() = 30;
+        install(&st, scenario("Сценарий", 7));
+        memecoins::memecoins_set(State(&st), "rw2".into(), 10).unwrap();
+        let mk = |id: &str, rid: &str, t: &str, who: &str| { let mut i = info(id, rid, t); i.user_name = who.into(); i.user_login = who.to_lowercase(); i };
+        assert!(memecoins::handle_redemption(&app, &st, &mk("t1", "rw2", "Таблица", "Лиса")));
+        assert!(flows::on_redemption(&app, &st, &mk("f1", "rw1", "Сценарий", "Фокс")));
+        assert!(memecoins::handle_redemption(&app, &st, &mk("t2", "rw2", "Таблица", "Волк")));
+        assert!(flows::on_redemption(&app, &st, &mk("f2", "rw1", "Сценарий", "Заяц")));
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert_eq!(g.len(), 8, "{:?}", g);
+        for pair in g.chunks(2) { // start X, end X, start Y, end Y …: ни одной выдачи «внутри» другой
+            assert!(pair[0].starts_with("start ") && pair[1].starts_with("end "), "{:?}", g);
+            assert_eq!(pair[0].split(' ').nth(1), pair[1].split(' ').nth(1), "{:?}", g);
+        }
+        let mut c = closed(&st);
+        c.sort();
+        assert_eq!(c.len(), 4);
+        assert!(c.iter().all(|x| x.1 == "FULFILLED"), "{:?}", c);
+        // сценарий выдал своё число, таблица — своё
+        assert!(g.iter().any(|l| l == "start Фокс 7") && g.iter().any(|l| l == "start Лиса 10"), "{:?}", g);
+    }
+
+    #[test]
+    fn scenario_test_mode_never_grants_or_closes() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("test", true, vec![rw("rw1", "Мем", true)]);
+        install(&st, scenario("Мем", 50));
+        flows::flows_test(app.clone(), State(&st), 0).unwrap();
+        async_runtime::join_all();
+        assert!(memealerts::GRANTS.lock().unwrap().is_empty());
+        assert!(closed(&st).is_empty());
+        let n = notes(&st);
+        assert!(n.contains("выдать 50 мемкоинов (в тесте монеты не выдаются") && n.contains("«Выполнено»"), "{}", n);
+    }
+
+    #[test]
+    fn two_coin_nodes_in_a_row_grant_twice_by_design() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("two", true, vec![rw("rw1", "Мем", true)]);
+        memealerts::ANSWERS.lock().unwrap().push(("Фокс".into(), Outcome::Granted));
+        install(&st, json!({ "sc": [ { "name": "x", "on": true,
+            "nodes": [ { "id": "n1", "t": "trigger", "p": { "reward": "Мем" } }, { "id": "n2", "t": "coins", "p": { "coins": 5 } },
+                       { "id": "n3", "t": "coins", "p": { "coins": 6 } }, { "id": "n4", "t": "done" } ],
+            "links": [ { "a": "n1", "k": 0, "b": "n2" }, { "a": "n2", "k": 0, "b": "n3" }, { "a": "n3", "k": 0, "b": "n4" } ] } ] }));
+        flows::on_redemption(&app, &st, &info("red7", "rw1", "Мем"));
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert_eq!(g, vec!["start Фокс 5", "end Фокс", "start Фокс 6", "end Фокс"]);
+        assert_eq!(closed(&st), vec![("red7".to_string(), "FULFILLED".to_string())]);
+    }
+
+    #[test]
+    fn table_reward_never_runs_the_scenario() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("tbl", true, vec![rw("rw2", "Мем", true)]);
+        install(&st, scenario("Мем", 50));
+        memecoins::memecoins_set(State(&st), "rw2".into(), 10).unwrap();
+        // как в twitch_rewards::on_redemption: СНАЧАЛА вкладка «Мемкоины»; она берёт выкуп, сценарий не запускается
+        assert!(memecoins::handle_redemption(&app, &st, &info("red8", "rw2", "Мем")));
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert!(g.iter().all(|l| !l.contains(" 50")), "{:?}", g);
+    }
+
+    #[test]
+    fn nick_from_the_comment_is_the_only_one_searched() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("nick", true, vec![rw("rw1", "Мем", true)]);
+        memealerts::ANSWERS.lock().unwrap().push(("FoxMA".into(), Outcome::Granted));
+        install(&st, scenario("Мем", 9));
+        let mut i = info("red9", "rw1", "Мем");
+        i.user_input = " @FoxMA ".into();
+        flows::on_redemption(&app, &st, &i);
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start FoxMA 9", "end FoxMA"]); // имя в Twitch не пробовали
+        assert_eq!(closed(&st), vec![("red9".to_string(), "FULFILLED".to_string())]);
+        // ник из комментария не найден — выкуп отменён, запасных имён нет
+        let (app, st) = world("nick2", true, vec![rw("rw1", "Мем", true)]);
+        install(&st, scenario("Мем", 9));
+        let mut i = info("red10", "rw1", "Мем");
+        i.user_input = "НетТакого".into();
+        flows::on_redemption(&app, &st, &i);
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start НетТакого 9", "end НетТакого"]);
+        assert_eq!(closed(&st), vec![("red10".to_string(), "CANCELED".to_string())]);
+    }
+
+    // ----- ручная выдача стримером -----
+
+    fn viewer(id: &str, name: &str) -> crate::memealerts::engine::Supporter { crate::memealerts::engine::Supporter { id: id.into(), name: name.into() } }
+    fn load_viewers(st: &SharedState, list: Vec<crate::memealerts::engine::Supporter>) {
+        *memealerts::LIST.lock().unwrap() = list;
+        async_runtime::block_on(memecoins::memecoins_viewers_load(State(st))).unwrap();
+    }
+    fn ids(list: &[&str]) -> Vec<String> { list.iter().map(|s| s.to_string()).collect() }
+
+    #[test]
+    fn manual_give_goes_one_by_one_and_reports() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("man1", true, vec![]);
+        load_viewers(&st, vec![viewer("a1", "Фокс"), viewer("a2", "Лиса"), viewer("a3", "Волк")]);
+        let got = memecoins::memecoins_viewers_get(State(&st));
+        assert!(got.loaded && got.viewers.len() == 3 && got.loaded_at.is_some() && !got.truncated);
+        let r = memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1", "a2", "a3", "a2"]), 50).unwrap();
+        assert!(r.run.total == 3, "повтор зрителя не должен считаться");
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start a1 50", "end a1", "start a2 50", "end a2", "start a3 50", "end a3"]);
+        let run = memecoins::memecoins_viewers_get(State(&st)).run;
+        assert!(!run.running && run.done == 3 && run.granted == 3 && run.failed.is_empty() && run.stopped.is_none());
+        assert!(notes(&st).contains("по 50 мемкоинов получили 3 из 3"), "{}", notes(&st));
+        assert!(tauri::EMITTED.lock().unwrap().iter().any(|e| e == "memecoins-run"));
+        assert!(closed(&st).is_empty()); // выкупов нет: ничего не закрывалось
+    }
+
+    #[test]
+    fn manual_give_reports_failures_and_stops_on_a_rejected_token() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("man2", true, vec![]);
+        load_viewers(&st, vec![viewer("a1", "Фокс"), viewer("a2", "Лиса"), viewer("a3", "Волк"), viewer("a4", "Заяц")]);
+        memealerts::ANSWERS.lock().unwrap().push(("a2".into(), Outcome::NotFound));
+        memealerts::ANSWERS.lock().unwrap().push(("a3".into(), Outcome::Failed(crate::memealerts::engine::Failure::TokenRejected)));
+        memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1", "a2", "a3", "a4"]), 5).unwrap();
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert!(g.iter().all(|l| !l.contains("a4")), "после отказа токена остальным не выдаём: {:?}", g);
+        assert_eq!(g.len(), 6, "{:?}", g);
+        let run = memecoins::memecoins_viewers_get(State(&st)).run;
+        assert!(!run.running && run.granted == 1 && run.done == 3 && run.failed.len() == 2 && run.stopped.is_some(), "{:?}", run);
+        let n = notes(&st);
+        assert!(n.contains("получили 1 из 4") && n.contains("Не получили: 3") && n.contains("Выдача остановлена"), "{}", n);
+        assert!(!n.contains("tok") && !n.contains("sid"), "в ленту не должны попасть токен и ID: {}", n);
+    }
+
+    #[test]
+    fn manual_give_refuses_bad_requests_without_granting() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        // MemeAlerts не подключён
+        let (app, st) = world("man3", false, vec![]);
+        assert!(memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1"]), 5).unwrap_err().contains("не подключён"));
+        assert!(async_runtime::block_on(memecoins::memecoins_viewers_load(State(&st))).unwrap_err().contains("не подключён"));
+        // подключён, но зрителя нет в списке / пусто / ноль монет
+        let (app, st) = world("man4", true, vec![]);
+        load_viewers(&st, vec![viewer("a1", "Фокс")]);
+        assert!(memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1", "zzz"]), 5).is_err());
+        assert!(memecoins::memecoins_give(app.clone(), State(&st), vec![], 5).is_err());
+        assert!(memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1"]), 0).is_err());
+        async_runtime::join_all();
+        assert!(memealerts::GRANTS.lock().unwrap().is_empty());
+        // вторая выдача, пока идёт первая, не принимается
+        *memealerts::DELAY_MS.lock().unwrap() = 60;
+        memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1"]), 5).unwrap();
+        let again = memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1"]), 5).unwrap_err();
+        assert!(again.contains("уже идёт"), "{}", again);
+        async_runtime::join_all();
+        assert_eq!(memealerts::GRANTS.lock().unwrap().len(), 2); // выдан один раз
+    }
+
+    #[test]
+    fn viewer_found_by_nick_joins_the_list_once() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("man5", true, vec![]);
+        memealerts::FOUND.lock().unwrap().push(("Фокс".into(), "a1".into()));
+        let r = async_runtime::block_on(memecoins::memecoins_viewer_find(State(&st), " @Фокс ".into())).unwrap();
+        assert!(r.loaded && r.viewers.len() == 1 && r.viewers[0].id == "a1" && r.viewers[0].name == "Фокс");
+        let again = async_runtime::block_on(memecoins::memecoins_viewer_find(State(&st), "Фокс".into())).unwrap();
+        assert_eq!(again.viewers.len(), 1);
+        let none = async_runtime::block_on(memecoins::memecoins_viewer_find(State(&st), "Нет".into())).unwrap_err();
+        assert!(none.contains("не найден"), "{}", none);
+        memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1"]), 7).unwrap();
+        async_runtime::join_all();
+        assert_eq!(*memealerts::GRANTS.lock().unwrap(), vec!["start a1 7", "end a1"]);
+    }
+
+    #[test]
+    fn manual_and_redemption_grants_never_overlap() {
+        let _g = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (app, st) = world("man6", true, vec![rw("rw2", "Таблица", true)]);
+        load_viewers(&st, vec![viewer("a1", "Фокс"), viewer("a2", "Лиса")]);
+        memealerts::ANSWERS.lock().unwrap().push(("Волк".into(), Outcome::Granted));
+        *memealerts::DELAY_MS.lock().unwrap() = 30;
+        memecoins::memecoins_set(State(&st), "rw2".into(), 10).unwrap();
+        let mut i = info("t1", "rw2", "Таблица");
+        i.user_name = "Волк".into();
+        i.user_login = "wolf".into();
+        assert!(memecoins::handle_redemption(&app, &st, &i));
+        memecoins::memecoins_give(app.clone(), State(&st), ids(&["a1", "a2"]), 3).unwrap();
+        async_runtime::join_all();
+        let g = memealerts::GRANTS.lock().unwrap().clone();
+        assert_eq!(g.len(), 6, "{:?}", g);
+        for pair in g.chunks(2) { // start X, end X, start Y, end Y …: ни одной выдачи «внутри» другой
+            assert!(pair[0].starts_with("start ") && pair[1].starts_with("end "), "{:?}", g);
+            assert_eq!(pair[0].split(' ').nth(1), pair[1].split(' ').nth(1), "{:?}", g);
+        }
+        assert_eq!(closed(&st), vec![("t1".to_string(), "FULFILLED".to_string())]);
+    }
+}

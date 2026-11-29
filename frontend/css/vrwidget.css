@@ -1,0 +1,24 @@
+/* Вкладка «VR-виджет». Цвета и углы — переменные приложения, поэтому темы и «мягкий» стиль работают сами. */
+.vr-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.vr-pill{display:inline-flex;align-items:center;gap:0;font-size:15px}
+.vr-pill .dot{width:10px;height:10px;margin-right:10px;background:var(--mu)}
+.vr-pill[data-s=running] .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(var(--ok-rgb),.2)}
+.vr-pill[data-s=starting] .dot,.vr-pill[data-s=stopping] .dot{background:var(--warn)}
+.vr-pill[data-s=crashed] .dot{background:var(--err);box-shadow:0 0 0 4px rgba(239,68,68,.2)}
+.vr-msg{margin:10px 0 0;min-height:1.4em;color:var(--mu);font-size:13px;line-height:1.45}
+.vr-pill[data-s=crashed]~.vr-msg,.vr-st:has(.vr-pill[data-s=crashed]) .vr-msg{color:var(--warn)}
+.vr-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.vr-top .vr-btns{margin-top:0}
+.vr-btns button:disabled{opacity:.4;cursor:default}
+.vr-path{display:flex;gap:8px}.vr-path button{flex:none}
+.vr-log{margin:10px 0 0;max-height:220px;min-height:60px;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:10px 12px;font:12px/1.5 Consolas,monospace;color:var(--mu);white-space:pre-wrap;word-break:break-word}
+#vr .set-row select{margin-top:0}
+
+/* Предупреждение при первом открытии вкладки: пока оно на экране, остальное содержимое вкладки скрыто. */
+#vr.gated>*:not(.ph):not(#vrGate){display:none!important}
+.vr-gate{border-left:3px solid var(--warn);margin-bottom:14px}
+.vr-gate h2{margin:0 0 4px;font-size:16px}
+.vr-gate-sub{margin:0 0 10px;font-size:13px}
+.vr-gate-l{margin:0 0 4px;padding-left:18px;font-size:13px;line-height:1.55}
+.vr-gate-l li{margin:5px 0}
+.vr-gate-note{margin:12px 0 0;font-size:12px}

@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Live Assist</title>
+<script>/* Окно стримера, вынесенное в отдельное окно: та же программа, но без меню слева и заставки (метка окна pop-stream) */
+(function(){try{var m=window.__TAURI_METADATA__,l=m&&m.__currentWindow&&m.__currentWindow.label;if(l==="pop-stream"||/[?&]view=stream/.test(location.search)){window.__POP_STREAM=true;document.documentElement.setAttribute("data-pop","stream")}}catch(e){}})();</script>
+<script>try{if(localStorage.getItem("ffla-safe")==="1"){window.__SAFE_MODE=true}}catch(e){}</script>
+<script src="js/style.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/motion.js"></script>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/interactive.css">
+<link rel="stylesheet" href="css/mascot.css">
+<link rel="stylesheet" href="css/welcome.css">
+<link rel="stylesheet" href="css/crash.css">
+<link rel="stylesheet" href="css/points.css">
+<link rel="stylesheet" href="css/memecoins.css">
+<link rel="stylesheet" href="css/musicorder.css">
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/vrwidget.css">
+<style>
+#liveassist-splash-frame{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;background:var(--bg0,#060505);opacity:1;transition:opacity .25s ease;pointer-events:none}
+#liveassist-splash-frame.is-leaving{opacity:0;filter:blur(6px);transition:opacity .85s cubic-bezier(.4,0,.6,1),filter .85s cubic-bezier(.4,0,.6,1)}
+#liveassist-splash-frame.is-done{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#liveassist-splash-frame.is-leaving{filter:none}}
+#splash-window-controls{position:fixed;z-index:100001;top:0;right:0;height:38px;display:flex;align-items:stretch;gap:0;color:var(--tx-main,var(--tx,#eee));font:13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+#splash-window-controls button{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:46px;height:38px;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;cursor:pointer;appearance:none;outline:none;transition:background-color .14s ease,color .14s ease}
+#splash-window-controls button svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#splash-window-controls button:hover{background:var(--bg2,rgba(255,255,255,.10))}
+#splash-window-controls button.close:hover{background:#c42b1c;color:#fff}
+#splash-window-controls button:active{background:var(--ac,rgba(255,255,255,.16));color:var(--tx-main,#fff)}
+#splash-window-controls button:focus-visible{outline:1px solid var(--ac,#e8890c);outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){#splash-window-controls button{transition:none}}
+</style>
+<script>
+(function(){
+  var splash, controls, readySent = false, mounted = false;
+
+  // Анимация вкладок слева (motion.js) ждёт, пока заставка начнёт растворяться, и запускается один раз.
+  function bootRail(){ var b = window.__laBoot; window.__laBoot = null; if(typeof b === "function") b(); }
+
+  // Заставка дошла до паузы: плавно гасим окно (интерфейс под ним уже готов) и запускаем вкладки слева.
+  function leave(ms){
+    if(!splash || splash.classList.contains("is-leaving")) return;
+    if(ms > 0 && ms < 3000) splash.style.transitionDuration = ms + "ms";
+    splash.classList.add("is-leaving");
+    setTimeout(bootRail, 120);
+  }
+  function finish(){ if(!splash || splash.classList.contains("is-done")) return; splash.classList.add("is-done"); if(controls) controls.remove(); bootRail(); setTimeout(function(){ if(splash) splash.remove(); }, 300); }
+  window.addEventListener("message", function(e){
+    if(e.data === "liveassist-splash-done") finish();
+    else if(e.data && e.data.type === "liveassist-splash-leave") leave(+e.data.ms);
+  });
+
+  // Сообщаем заставке «программа загрузилась»: она сама доиграет бег света и покажет появление логотипа.
+  function sendReady(){
+    readySent = true;
+    if(splash && splash.contentWindow) splash.contentWindow.postMessage({type:"liveassist-ready"},"*");
+    // Страховка: ролик появления длится ~6 с; если заставка не закрылась сама — закрываем.
+    setTimeout(finish, 12000);
+  }
+
+  // Настоящая готовность: страница и шрифты загружены, Rust ответил на первые запросы, кадр нарисован.
+  // Никаких таймеров-опросов: ждём события и обещания.
+  function watchReady(){
+    var parts = [];
+    parts.push(new Promise(function(res){
+      if(document.readyState === "complete") res(); else window.addEventListener("load", function(){ res(); });
+    }));
+    parts.push((document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function(){}) : Promise.resolve());
+    var settle = function(f){ try{ return Promise.resolve(f()).then(function(){}, function(){}); }catch(e){ return Promise.resolve(); } };
+    parts.push(new Promise(function(res){
+      // SA.api появляется после api.js (в конце body) — ждём конца разбора страницы
+      var go = function(){
+        var api = window.SA && window.SA.api;
+        if(!api) return res();
+        Promise.all([
+          settle(function(){ return api.serverInfo(); }),
+          settle(function(){ return api.connectionsGet(); }),
+          settle(function(){ return api.dashLayoutGet(); })
+        ]).then(function(){ res(); });
+      };
+      if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+    }));
+    Promise.all(parts).then(function(){
+      // два кадра, чтобы интерфейс под заставкой уже был нарисован
+      requestAnimationFrame(function(){ requestAnimationFrame(sendReady); });
+    });
+    // Страховка: если что-то зависло, не держим заставку вечно.
+    setTimeout(function(){ if(!readySent) sendReady(); }, 20000);
+  }
+
+  // Вызывается сразу после <body>, чтобы заставка была видна, пока грузится остальное.
+  window.__mountSplash = function(){
+    if(window.__POP_STREAM) return;
+    if(mounted) return; mounted = true;
+    var splashEnabled = true;
+    try { splashEnabled = localStorage.getItem("liveassist.showSplash") !== "false" && !window.__SAFE_MODE; } catch(e) {}
+    if (!splashEnabled) return;
+    window.__laSplashOn = true;   // motion.js: не запускать появление вкладок под заставкой, ждать её растворения
+    splash=document.createElement("iframe"); splash.id="liveassist-splash-frame"; splash.src="splash.html"; splash.title="LiveAssist intro"; splash.setAttribute("aria-hidden","true"); document.body.appendChild(splash);
+    // Управление окном остаётся доступным, пока заставка проигрывается.
+    controls=document.createElement('div'); controls.id='splash-window-controls';
+    controls.innerHTML='<button type="button" aria-label="Свернуть" title="Свернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 9.5H10"/></svg></button><button type="button" aria-label="Развернуть" title="Развернуть"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2.25" y="2.25" width="7.5" height="7.5"/></svg></button><button type="button" class="close" aria-label="Закрыть" title="Закрыть"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3L9 9M9 3L3 9"/></svg></button>';
+    document.body.appendChild(controls);
+    controls.children[0].onclick=function(){var T=window.__TAURI__; if(T&&T.tauri) T.tauri.invoke('win_minimize');};
+    controls.children[1].onclick=function(){var T=window.__TAURI__; if(T&&T.tauri) T.tauri.invoke('win_toggle_maximize');};
+    controls.children[2].onclick=function(){var T=window.__TAURI__; if(T&&T.tauri) T.tauri.invoke('win_close');};
+    function sendTheme(){
+      if(!splash || !splash.contentWindow) return;
+      var cs=getComputedStyle(document.documentElement), vars={};
+      ['--bg0','--bg','--bg2','--panel','--tx-main','--mu','--ac','--ac2','--ac-hi'].forEach(function(k){vars[k]=cs.getPropertyValue(k).trim();});
+      splash.contentWindow.postMessage({type:'liveassist-theme',vars:vars,scheme:document.documentElement.dataset.theme==='light'?'light':'dark'},'*');
+    }
+    splash.addEventListener('load',function(){ sendTheme(); if(readySent) sendReady(); });
+    new MutationObserver(sendTheme).observe(document.documentElement,{attributes:true,attributeFilter:['style','data-theme']});
+    watchReady();
+  };
+
+  // Галочка «Показывать заставку» лежит в настройках — привязываем, когда страница разобрана.
+  document.addEventListener("DOMContentLoaded", function(){
+    var splashToggle = document.getElementById("showSplashToggle");
+    if (splashToggle) { try { splashToggle.checked = localStorage.getItem("liveassist.showSplash") !== "false"; } catch(e) {} }
+  });
+})();
+</script>
+</head>
+<body>
+<script>window.__mountSplash&&window.__mountSplash();</script>
+<div class="app">
+ <div class="title"><div><b>Live Assist</b><span class="pre-badge" title="Предварительная версия">ALPHA</span>Создано FoxFire Teams</div><div class="wc"><span data-act="min"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></span><span data-act="max"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></span><span data-act="close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></span></div></div>
+
+ <nav class="rail" id="nav">
+  <a data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9H3z"/></svg>Обзор</a>
+  <a data-p="stream"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Окно стримера</a>
+  <a data-p="vr"><svg viewBox="0 0 24 24"><path d="M3 8h18v8a2 2 0 01-2 2h-3.500l-2-3h-3l-2 3H5a2 2 0 01-2-2zM7 8V6M17 8V6"/></svg>VR-виджет</a>
+  <a data-p="overlay"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13"/><path d="M8 21h8"/></svg>Оверлей</a>
+  <a data-p="mixer"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>Микшер</a>
+  <a data-p="music"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Музыка</a>
+  <div class="ng open" id="ngI"><a class="gh" id="gI"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .8-4.4 4.1 1.1 6L12 16.600 6.700 19.500l1.100-6L3.400 9.400l6-.8z"/></svg>Интерактив<em>▾</em></a>
+   <div class="gb"><a data-p="auction">Аукцион</a><a data-p="wheel">Колесо фортуны</a></div></div>
+  <div class="ng open" id="ngP"><a class="gh" id="gP"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h4.500a1.500 1.500 0 010 3H9.500a1.500 1.500 0 000 3H15"/></svg>Баллы<em>▾</em></a>
+   <div class="gb"><a data-p="ptset">Настройки</a><a data-p="points">Ноды</a></div></div>
+  <a data-p="memecoins"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><path d="M15 6.500a6 6 0 010 11M9 9v6M7 11h4"/></svg>Мемкоины</a>
+  <a data-p="bot"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11"/><path d="M12 4v4M9 13h.01M15 13h.01"/></svg>Бот</a>
+  <a data-p="conn"><svg viewBox="0 0 24 24"><path d="M9 12h6M7 8a5 5 0 000 8M17 8a5 5 0 010 8"/></svg>Подключения</a>
+  <a data-p="settings"><svg viewBox="0 0 24 24"><g transform="translate(12 12) scale(.86) translate(-12 -12)"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></g></svg>Настройки</a>
+  <div class="sp"></div>
+  <button type="button" class="rail-tg" id="navTg" aria-expanded="true" aria-label="Свернуть панель"><svg viewBox="0 0 24 24"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></svg><span class="lb">Свернуть панель</span></button>
+  <small>Live Assist 1.0.0 <span class="pre-badge" title="Предварительная версия">ALPHA</span><br>Создано FoxFire Teams</small>
+ </nav>
+
+ <main>
+  <section class="page on" id="home">
+   <div class="ph"><div><h1>Обзор</h1><p class="sub">Всё, что происходит на стриме, в одном месте</p></div><button class="pri" id="obsCopy">Скопировать ссылку для OBS</button></div>
+   <div class="card"><div class="st" style="grid-template-columns:repeat(3,1fr)">
+    <div><div class="mu">В очереди</div><div class="big" id="ovQn">0 треков</div></div>
+    <div><div class="mu">Аукцион</div><div class="big num" id="aHome">—</div></div>
+    <div class="acc"><div class="mu">Донатов за стрим</div><div class="big" id="dnHome">0 ₽</div></div></div></div>
+   <div class="grid g2" style="margin-top:14px">
+    <div class="card"><h2>Сейчас играет</h2>
+     <div class="np"><div class="cover" style="width:64px;height:64px"></div><div style="flex:1;min-width:0"><div id="ovT" style="font-size:16px;font-weight:600">Очередь пуста</div><div class="mu" id="ovS">Добавьте трек в разделе «Музыка»</div><div class="bar"><i id="ovBar" style="width:0%"></i></div><div class="mu num" style="display:flex;justify-content:space-between"><span id="ovCur">00:00</span><span id="ovDur">—</span></div></div></div>
+     <div class="rbtns" role="group" aria-label="Управление плеером" style="margin:14px 0 0"><button class="rb" id="ovPause" aria-label="Пауза" title="Пауза"><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg></button>
+      <button class="rb" id="ovSkip" aria-label="Пропустить трек" title="Пропустить трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg></button>
+      <button class="rb" id="ovDel" aria-label="Удалить текущий трек" title="Удалить текущий трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="rb" id="ovClear" aria-label="Очистить очередь" title="Очистить очередь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></div></div>
+     <div class="card"><h2>Подключения</h2>
+     <div class="row" data-cs="twitch"><span><i class="dot"></i>Twitch</span><span class="mu">Проверка…</span></div>
+     <div class="row" data-cs="donations"><span><i class="dot"></i>Донаты</span><span class="mu">Проверка…</span></div>
+     <div class="row"><span><i class="dot ok"></i>Оверлей в OBS</span><span class="mu">1 источник</span></div></div>
+   </div>
+   <div class="card" style="margin-top:14px"><h2>Лента событий</h2>
+    <div class="evl" id="evHome"></div></div>
+   <div id="hist"></div>
+  </section>
+
+  <section class="page" id="overlay">
+   <div class="ov insp-off">
+    <div class="ovtop"><h1>Оверлей</h1><div class="seg" id="vw"><button class="on" data-v="ed">Редактор</button><button data-v="ws">Настройки виджетов</button></div><div class="tabs" id="tabs"></div></div>
+    <div class="ovbar">
+     <input type="text" id="on" aria-label="Название сцены">
+     <div class="url"><span id="ul"></span><button id="cp">Копировать ссылку</button></div>
+     <div class="res" title="Размер браузерного источника в OBS"><select id="rs0" aria-label="Разрешение оверлея"><option value="1920x1080">1920 × 1080 · Full HD</option><option value="1280x720">1280 × 720 · HD</option><option value="2560x1440">2560 × 1440 · 2K</option><option value="3840x2160">3840 × 2160 · 4K</option><option value="1080x1920">1080 × 1920 · вертикальное</option><option value="custom">Свой размер…</option></select><span class="rc" id="rc" hidden><input type="number" id="rw" min="320" max="7680" aria-label="Ширина"><b>×</b><input type="number" id="rh" min="320" max="7680" aria-label="Высота"></span></div>
+     <div class="pw"><button id="pb">Пресеты ▾</button><div class="pop" id="pop"></div></div>
+     <button id="ds">Копия сцены</button><button id="dl">Удалить сцену</button>
+     <div class="ovsave"><span class="dirty" id="dt"><i></i><em>Всё сохранено</em></span><button class="pri" id="sv">Сохранить</button></div></div>
+    <div class="sw2">
+     <div class="lp"><div class="lph"><h2 class="lht">Слои<span class="qh" tabindex="0" role="note" aria-label="Верх списка — поверх остальных. Перетаскивайте строки, чтобы поменять порядок">?<span class="qt" role="tooltip">Верх списка — поверх остальных. Перетаскивайте строки, чтобы поменять порядок</span></span></h2>
+      <div class="zb"><button data-z="front" title="На передний план (Ctrl+Shift+↑)" aria-label="На передний план (Ctrl+Shift+↑)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V8M7 12l5-5 5 5M5 4h14"/></svg></button><button data-z="up" title="Выше (Ctrl+↑)" aria-label="Выше (Ctrl+↑)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/></svg></button><button data-z="down" title="Ниже (Ctrl+↓)" aria-label="Ниже (Ctrl+↓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v13M6 13l6 6 6-6"/></svg></button><button data-z="back" title="На задний план (Ctrl+Shift+↓)" aria-label="На задний план (Ctrl+Shift+↓)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v11M7 12l5 5 5-5M5 20h14"/></svg></button></div></div>
+      <div class="ll" id="layers"></div><div class="lpf"><button class="addch" id="addw" style="width:100%;padding:9px">+ Виджет</button></div></div>
+     <div class="sg">
+     <div class="vt" role="toolbar" aria-label="Инструменты редактора">
+      <button id="tu" title="Отменить последнее действие (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg>Отменить</button>
+      <i class="vs"></i>
+      <button id="tp" title="Показывать виджеты так, как они выглядят в OBS"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Превью слоёв</button>
+      <button id="ts" title="Притягивать виджеты к сетке при перемещении"><svg viewBox="0 0 24 24"><path d="M6 3v9a6 6 0 0012 0V3h-4v9a2 2 0 01-4 0V3zM6 7h4M14 7h4"/></svg>Магнит</button>
+      <button id="tg" title="Показывать сетку на холсте"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg>Сетка</button>
+      <button id="tq" title="Быстрая панель с масштабом и прозрачностью рядом с выбранным виджетом"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="1"/><path d="M7 12h4"/></svg>Быстрая панель</button>
+      <i class="vs"></i>
+      <button id="tbg" class="r" title="Загрузить картинку для удобства (в OBS оверлей остаётся прозрачным)"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/></svg>Свой фон</button>
+      <button id="tbo" title="Показать или скрыть фоновую картинку"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="2.5"/></svg><span id="tbl">Фон вкл / выкл</span></button>
+     </div>
+      <div class="stage"><div class="canvas" id="cv"></div>
+       <div class="fq" id="fq" role="toolbar" aria-label="Быстрая панель виджета" hidden>
+        <i class="fqg" id="fqg" title="Потяните, чтобы переместить панель. Двойной клик — вернуть к виджету">⠿</i>
+        <label class="fqf" title="Масштаб содержимого виджета: текст, значки, отступы. Размер рамки меняется за угол. На холсте виден при включённом «Превью слоёв»"><span>Масштаб</span><input type="range" id="fqs" min="30" max="200" value="100"><b id="fqsv">100%</b></label>
+        <label class="fqf" title="Прозрачность виджета"><span>Прозрачность</span><input type="range" id="fqo" min="10" max="100" value="100"><b id="fqov">100%</b></label>
+        <i class="fqv"></i>
+        <button id="fqu" title="Поднять выше (Ctrl+↑)" aria-label="Поднять выше">↑</button>
+        <button id="fqd" title="Опустить ниже (Ctrl+↓)" aria-label="Опустить ниже">↓</button>
+        <button id="fqc" title="Дублировать" aria-label="Дублировать"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12"/><path d="M5 15H4V4h11v1"/></svg></button>
+        <button id="fqw" title="Настройки и предпросмотр виджета" aria-label="Настройки виджета"></button>
+        <button id="fqx" class="btn-d" title="Удалить (Delete)" aria-label="Удалить виджет">×</button>
+       </div></div>
+     </div>
+    </div>
+    <div class="wsv" id="wsv" hidden>
+     <div class="wl"><button class="addch wth-btn" id="wvth" style="width:100%;padding:10px;margin-bottom:12px">★ Общий стиль всех виджетов</button><h2 style="margin-bottom:10px">Виджеты сцены</h2><div id="wvl"></div><button class="addch" id="wva" style="width:100%;padding:10px;margin-top:6px">+ Добавить виджет</button></div>
+     <div class="wc"><div class="wtools"><h2 id="wvt">Предпросмотр</h2><span class="mu" id="wvz"></span>
+       <div class="seg" id="pbg"><button data-b="chk" class="on">Шахматка</button><button data-b="drk">Тёмный</button><button data-b="scn">Кадр сцены</button></div><button class="pri" id="wpl">Проиграть</button></div>
+      <div class="pvs chk" id="pvs"><div class="pvbox" id="pvb" hidden><div class="pvin" id="pvi"></div></div></div></div>
+     <div class="wr"><h2 style="margin-bottom:2px">Настройки</h2><p class="sub">Изменения сразу видны в предпросмотре</p>
+      <div id="wvf"><label class="fl">Название виджета<input type="text" id="wn"></label>
+       <div class="rg"><label>Прозрачность <b id="wov">100%</b></label><input type="range" id="wo" min="10" max="100" value="100"></div>
+       <div class="sec"><b>Параметры</b><div id="wsx"></div></div>
+       <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button id="wrs">Сбросить</button><button id="wed">Показать в редакторе</button></div></div>
+      <div id="wth" hidden><div class="sec"><b>Общий стиль</b><p class="mu" style="font-size:12px;margin-bottom:8px">Настройте вид один раз — он применится ко всем виджетам. Что вы не трогали, остаётся как в самом виджете. В любом виджете можно поменять нужное отдельно: его настройки главнее общих.</p><div id="wthp"></div></div><div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button id="wthr">Очистить общий стиль</button><button id="wed2" onclick="setView('ed')">Показать в редакторе</button></div></div>
+      <div class="sb" id="sb2" hidden><span class="mu">Есть несохранённые изменения</span><button class="pri" id="sv3">Применить изменения</button></div></div>
+    </div>
+    
+    <aside class="insp"><button class="it" id="it" aria-expanded="false" title="Показать панель свойств"><span class="to">Свернуть панель</span><span class="tc" id="tl">Свойства</span><span class="ar" aria-hidden="true">›</span></button><div class="ib">
+     <div id="isc">
+      <h2>Сцена</h2><p class="sub">Нажмите на виджет на холсте, чтобы настроить его</p>
+      <div class="sec"><b>Фон кадра</b><p class="mu" style="font-size:12px;margin-bottom:8px">Картинка нужна для удобства. В OBS оверлей остаётся прозрачным.</p>
+       <button class="pri" id="bgu">Загрузить фон</button><label class="trow"><span>Показывать фон</span><input type="checkbox" class="sw" id="bgo" checked></label><input type="file" id="bgf" accept="image/*" hidden></div>
+      <div class="sec"><b>Горячие клавиши</b>
+       <div class="row"><span>Delete</span><span class="mu">удалить виджет</span></div>
+       <div class="row"><span>F2</span><span class="mu">переименовать виджет</span></div>
+       <div class="row"><span>Ctrl + ↑ / ↓</span><span class="mu">порядок слоя</span></div>
+       <div class="row"><span>Ctrl + Shift + ↑ / ↓</span><span class="mu">на передний / задний план</span></div>
+       <div class="row"><span>Ctrl + C</span><span class="mu">копировать</span></div>
+       <div class="row"><span>Ctrl + V</span><span class="mu">вставить</span></div>
+       <div class="row"><span>Ctrl + Z</span><span class="mu">отменить (Ctrl + Y — вернуть)</span></div></div>
+      <div class="sec"><b>Общий стиль</b><p class="mu" style="font-size:12px;margin-bottom:8px">Один вид для всех виджетов: цвета, фон, жидкие эффекты, неон.</p><button class="pri" id="oth">Настроить общий стиль</button></div>
+      <div class="sec"><b>Виджетов на сцене: <span id="cnt"></span></b><p class="mu" style="font-size:12px;margin-bottom:8px">Тяните виджет мышью. Размер меняется за любой угол. Правая кнопка мыши открывает меню.</p><button class="pri" id="ad">Добавить виджет</button></div>
+     </div>
+     <div id="iw" hidden>
+      <h2 id="nm">Слой</h2><p class="sub" id="sz"></p>
+      <div class="sec"><b>Положение в кадре, px</b><div class="two"><label>По горизонтали<input type="number" id="px"></label><label>По вертикали<input type="number" id="py"></label></div></div>
+      <div class="sec"><b>Привязать к месту</b><div class="anc" id="an"></div></div>
+      <div class="sec rg"><b>Вид</b>
+       <label>Масштаб <b id="vs">100%</b></label><input type="range" id="sc" min="30" max="200" value="100">
+       <label>Прозрачность <b id="vo">100%</b></label><input type="range" id="op" min="10" max="100" value="100"></div>
+      <div class="sec"><button class="pri" id="ows" style="width:100%">Настройки и предпросмотр</button></div>
+      <div class="sec" style="display:flex;gap:8px;flex-wrap:wrap"><button id="dup">Дублировать</button><button id="rs">На место</button><button id="del" class="btn-d">Удалить</button></div>
+     </div>
+    <div class="sb" id="sb" hidden><span class="mu">Есть несохранённые изменения</span><button class="pri" id="sv2">Применить изменения</button></div></div></aside>
+   </div>
+  </section>
+
+  <section class="page" id="stream">
+   <div class="ph"><div><h1>Окно стримера</h1><p class="sub">Расставьте блоки так, как удобно вам: нажмите «Изменить раскладку»</p></div>
+    <div class="phb" style="display:flex;gap:10px;align-items:center"><span class="live" id="livechip"><i></i><span id="ltl">Эфира нет</span> <span class="num" id="lt" hidden></span></span><button id="db">Блоки</button><button id="de">Изменить раскладку</button><button id="dr" hidden>Сбросить</button><button id="dp">Вынести в отдельное окно</button></div></div>
+   <div class="dash" id="dash">
+    <div class="mod" data-id="stats" data-title="Счётчики"><div class="st">
+     <div><div class="sl mu"><svg class="ac" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="vwl">Зрители</span><i class="ld" id="vdot" title="Эфир идёт"></i></div><div class="big num" id="lvw">—</div><div class="ss mu" id="lvs">Эфира нет</div></div>
+     <div><div class="sl mu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0112 0v1M19 8v6M16 11h6"/></svg><span>Новые фоллоу</span></div><div class="big num" id="fl">0</div><div class="ss mu" id="fls">Twitch · с начала эфира</div></div>
+     <div class="acc"><div class="sl mu"><svg class="ac" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.500 9.500h4a1.500 1.500 0 010 3h-3a1.500 1.500 0 000 3h4"/></svg><span>Донаты за стрим</span></div><div class="big num" id="dn">0 ₽</div><div class="ss mu">За этот эфир</div></div>
+     <div><div class="sl mu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Треков в очереди</span></div><div class="big num" id="qn">3</div><div class="ss mu">Заказы зрителей</div></div></div></div>
+    <div class="mod" data-id="player" data-title="Плеер" data-wip="В разработке">
+     <div class="np" style="margin-bottom:12px"><div class="cover" style="width:64px;height:64px"></div><div style="flex:1;min-width:0"><div id="npt" style="font-weight:600;font-size:16px"></div><div class="mu" id="nps"></div><div class="bar"><i id="pbar" style="width:34%"></i></div><div class="mu num" id="pt"></div></div></div>
+     <div class="rbtns" role="group" aria-label="Управление плеером"><button class="rb" data-a="skip" aria-label="Пропустить трек" title="Пропустить трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg><b class="sr">Пропустить трек</b></button>
+       <button class="rb" data-id="delnow" aria-label="Удалить текущий трек" title="Удалить текущий трек"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><b class="sr">Удалить текущий трек</b></button>
+       <button class="rb" data-id="pause" data-t="Продолжить музыку|Пауза музыки|Музыка на паузе|Музыка играет" aria-label="Пауза музыки" title="Пауза музыки"><svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><b class="sr">Пауза музыки</b></button>
+       <button class="rb" data-a="clear" aria-label="Очистить очередь" title="Очистить очередь"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><b class="sr">Очистить очередь</b></button></div>
+      <label class="fl">Громкость плеера <b id="pvl">70%</b><input type="range" id="pvol" min="0" max="100" value="70"></label><div id="nxt"></div></div>
+    <div class="mod" data-id="alerts" data-title="Оверлей и алерты" data-wip="В разработке"><div class="bgrid q2">
+      <button class="qb" data-a="don"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.500 9.500h4a1.500 1.500 0 010 3h-3a1.500 1.500 0 000 3h4"/></svg><span class="qt"><b>Тестовый донат</b><small>Проверить карточку</small></span></button>
+      <button class="qb" data-k="alerts_muted" data-t="Алерты без звука|Выключить звук алертов|Звук алертов выключен|Звук алертов включён"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6"/></svg><span class="qt"><b>Выключить звук алертов</b><small>Тихий режим</small></span></button>
+      <button class="qb" data-k="overlay_hidden" data-t="Оверлей скрыт|Скрыть оверлей|Оверлей скрыт с экрана|Оверлей снова виден"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM3 3l18 18"/></svg><span class="qt"><b>Скрыть оверлей</b><small>Убрать всё с экрана</small></span></button></div></div>
+    <div class="mod" data-id="auction" data-title="Аукцион и колесо"><div class="bgrid q2">
+      <button class="qb" id="qAuc" data-t="Аукцион идёт|Запустить аукцион|Аукцион запущен|Аукцион завершён"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM11 7l-7 7 3 3 7-7M4 21h10"/></svg><span class="qt"><b>Запустить аукцион</b><small>Приём ставок</small></span></button>
+      <button class="qb" data-a="wheel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg><span class="qt"><b>Крутить колесо</b><small>Выбрать победителя</small></span></button></div></div>
+    <div class="mod" data-id="chat" data-title="Чат"><div class="feed" id="ch"></div>
+      <div style="display:flex;gap:8px"><input type="text" id="ci" placeholder="Написать в чат от бота"><button class="pri" id="cs">Отправить</button><button data-a="chat" class="qb" style="min-height:0;padding:6px 12px" id="ct">Тест</button></div></div>
+    <div class="mod" data-id="events" data-title="События"><div id="ev"></div></div>
+    <div class="mod" data-id="mixer" data-title="Микшер"><div id="mx2"></div></div>
+    <div class="mod" data-id="systems" data-title="Состояние систем">
+      <div class="row" data-cs="twitch"><span><i class="dot"></i>Twitch</span><span class="mu">Проверка…</span></div>
+      <div class="row"><span><i class="dot ok"></i>Оверлей в OBS</span><span class="mu">1 источник</span></div>
+      <div class="row" data-cs="donations"><span><i class="dot"></i>Донаты</span><span class="mu">Проверка…</span></div></div>
+    <div class="mod" data-id="scenes" data-title="Ссылки для сцен в OBS"><div id="scl"></div></div>
+   </div>
+   <div class="eb" id="eb" hidden><span>Вы меняете раскладку. Пока не нажмёте «Применить», она не сохранится</span><span style="display:flex;gap:8px"><button data-pr="stream">Стрим</button><button data-pr="chat">Только чат</button></span><span style="display:flex;gap:8px"><button id="ec">Отменить</button><button class="pri" id="ea">Применить изменения</button></span></div>
+  </section>
+
+  <section class="page" id="vr">
+   <div class="ph"><div><h1>VR-виджет</h1><p class="sub">Чат стримера внутри SteamVR. Тестовая версия</p></div></div>
+   <div class="card vr-gate" id="vrGate" role="group" aria-labelledby="vrGateT" hidden>
+    <h2 id="vrGateT">Перед началом</h2>
+    <p class="mu vr-gate-sub">VR-виджет пока в тестовой версии. Коротко, что важно знать:</p>
+    <ul class="vr-gate-l">
+     <li><b>Проверено только на Oculus Quest 3S.</b> Работу с Pico и другими шлемами подтвердить не можем.</li>
+     <li><b>Стабильность и оптимизация оверлея пока непредсказуемы.</b></li>
+     <li><b>Виджет завис намертво?</b> Нажмите «Крашнуть процесс» — кнопка здесь же, во вкладке.</li>
+    </ul>
+    <div class="vr-btns"><button type="button" class="pri" id="vrGateOk">Понятно, продолжить</button><button type="button" id="vrGateNo">Пропустить</button></div>
+    <p class="mu vr-gate-note">Предупреждение показывается один раз.</p>
+   </div>
+   <details class="pt-how"><summary>Как это устроено и как проверить</summary><div class="mu pt-note">
+    <p style="margin-bottom:8px">Окно в шлеме рисует отдельная программа (Python-скрипт). LiveAssist только запускает её и следит за ней, поэтому зависание или вылет виджета <b>не закрывает LiveAssist</b>. Закрыли LiveAssist — виджет закроется сам.</p>
+    <ol class="how"><li>Нажмите «Проверить» — нужен Python 3.10+ (python.org, галочка «Add to PATH»). Не хватает библиотек — «Установить библиотеки».</li><li>Запустите SteamVR и наденьте шлем.</li><li>Нажмите «Запустить». Чат появится перед вами, а во вкладке меню SteamVR — «LiveAssist» с настройками.</li><li>Курок — нажать кнопку, хват — схватить окно и перенести (стик — размер). Окно потерялось — «Сбросить виджет» или оба хвата на секунду.</li><li>Нет шлема под рукой — включите «Демо-чат» и «Запустить»: появятся поддельные сообщения.</li></ol></div></details>
+   <div class="card vr-st">
+    <div class="vr-top"><span class="vr-pill" id="vrPill" data-s="stopped"><i class="dot"></i><b id="vrState">Остановлен</b></span><span class="mu" id="vrInfo"></span></div>
+    <p class="vr-msg" id="vrMsg"></p>
+    <div class="vr-btns">
+     <button type="button" class="pri" id="vrStart">Запустить</button>
+     <button type="button" id="vrStop">Остановить</button>
+     <button type="button" class="btn-d" id="vrKill" title="Мгновенно завершает процесс виджета. Для случая, когда он завис. LiveAssist продолжит работать">Крашнуть процесс</button>
+     <button type="button" id="vrReset" title="Забыть сохранённое место, размер и наклон луча; запущенный виджет перезапустится">Сбросить виджет</button>
+    </div>
+   </div>
+   <div class="card vr-env" style="margin-top:14px">
+    <div class="vr-top"><b>Подготовка</b><span class="vr-btns"><button type="button" id="vrCheck">Проверить</button><button type="button" id="vrInstall">Установить библиотеки</button></span></div>
+    <p class="mu" id="vrEnv" style="margin-top:8px">Нажмите «Проверить»: найдём Python и нужные библиотеки.</p>
+   </div>
+   <div class="card set-card" style="margin-top:14px">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>Настройки</h2>
+    <div class="set-row set-col"><div class="set-t"><b>Python</b><span class="mu">Путь к python.exe. Пусто — найдём сами</span></div>
+     <div class="vr-path"><input type="text" id="vrPython" placeholder="Определяется автоматически" spellcheck="false" autocomplete="off"><button type="button" id="vrPick">Выбрать…</button></div></div>
+    <div class="set-row set-col"><div class="set-t"><b>Где висит окно при запуске</b><span class="mu">«Как запомнено» — там, где вы его оставили в прошлый раз</span></div>
+     <select id="vrPlace" aria-label="Где висит окно"><option value="saved">Как запомнено</option><option value="world">В комнате</option><option value="left">На левой руке</option><option value="right">На правой руке</option><option value="head">Перед лицом (за головой)</option></select></div>
+    <label class="set-row"><span class="set-t"><b>Видеокарта вместо файлов (GPU)</b><span class="mu">Без мерцания. Нет нужных библиотек — виджет сам перейдёт на файлы</span></span><input type="checkbox" class="sw" id="vrGpu"></label>
+    <label class="set-row"><span class="set-t"><b>Демо-чат</b><span class="mu">Поддельные сообщения вместо настоящего чата: проверить только VR</span></span><input type="checkbox" class="sw" id="vrDemo"></label>
+    <label class="set-row"><span class="set-t"><b>Запускать вместе с программой</b><span class="mu">Виджет стартует через пару секунд после LiveAssist</span></span><input type="checkbox" class="sw" id="vrAuto"></label>
+    <label class="set-row"><span class="set-t"><b>Перезапускать, если упал</b><span class="mu">Не больше 3 раз за 2 минуты, потом покажем ошибку</span></span><input type="checkbox" class="sw" id="vrRestart"></label>
+    <label class="set-row"><span class="set-t"><b>Подробный журнал</b><span class="mu">Что видят контроллеры и сколько занимает перерисовка. Для поиска проблем</span></span><input type="checkbox" class="sw" id="vrDebug"></label>
+    <p class="mu" style="font-size:12px;padding:0 0 12px">Изменения вступают в силу при следующем запуске виджета.</p>
+   </div>
+   <div class="card" style="margin-top:14px">
+    <div class="vr-top"><b>Журнал</b><button type="button" id="vrCopy">Копировать</button></div>
+    <pre class="vr-log" id="vrLog" aria-live="off"></pre>
+   </div>
+  </section>
+
+  <section class="page" id="mixer">
+   <div class="ph"><div><h1>Микшер</h1><p class="sub">Громкость каждого приложения отдельно</p></div></div>
+   <details class="pt-how"><summary>Как это устроено</summary><div class="mu pt-note"><p style="margin-bottom:8px">Windows создаёт отдельную аудио-сессию для каждой программы, которая играет звук. Сессия привязана к номеру процесса (PID). Чтобы показать микшер, приложение делает четыре шага:</p>
+    <ol class="how"><li>Находит устройство вывода по умолчанию, например наушники.</li><li>Запрашивает у него список активных аудио-сессий.</li><li>Для каждой сессии узнаёт PID, название программы и текущую громкость.</li><li>Меняет громкость нужной сессии, когда вы двигаете ползунок.</li></ol>
+    <p style="margin-top:10px">В списке только программы, которые уже открыли звук. Полоска над ползунком показывает реальный уровень звука программы, кнопка справа выключает её звук.</p><p style="margin-top:8px"><b>Защита от оглушения.</b> Если уровень звука программы выходит за «Порог громкости», микшер сам понемногу опускает громкость именно этой программы (не больше, чем на «Максимальное снижение»), а когда стало тише — плавно возвращает. Ваш ползунок при этом не двигается: рядом с программой появляется подпись «приглушено на N%». Если вы сами подвинете ползунок, микшер примет новое значение. Это не «жёсткий» лимитер: он измеряет звук 20 раз в секунду, поэтому защищает от долгой громкости и резких скачков, но совсем короткий щелчок может проскочить.</p><p style="margin-top:8px"><b>Скорость.</b> «Скорость снижения» — как быстро микшер опускает громкость, когда звук выше порога (меньше — резче). «Скорость возврата» — как плавно громкость поднимается обратно после затишья (больше — медленнее).</p><p style="margin-top:8px"><b>Настройки для программы.</b> Кнопка со слайдерами справа от программы открывает её личные настройки: свой порог и предел снижения, «не ограничивать» или «не считать источником звука». Последнее нужно программам, которые только записывают звук (OBS, захват экрана): у них нет своего звука, а полоска повторяет общий.</p></div></details>
+   <div class="card mxh">
+    <div class="mxd"><label>Устройство вывода<select id="dev"><option value="">Определяем устройство…</option></select></label></div>
+    <div class="mxm"><div class="mt"><span class="mu">Общая громкость</span><b class="bigv" id="mvl">70%</b></div><input type="range" class="sl" id="mv" min="0" max="100" value="70" style="--v:70%" aria-label="Общая громкость"></div>
+   </div>
+   <p class="mu" id="mxNote" hidden style="margin-top:10px;font-size:12px"></p>
+   <div class="card" id="lim" style="margin-top:14px">
+    <label class="trow" style="margin:0"><span><b>Защита от оглушения</b><span class="mu" style="display:block;font-size:12px">Слишком громкую программу микшер приглушает сам, чтобы не оглушить вас и зрителей</span></span><input type="checkbox" class="sw" id="limOn" aria-label="Защита от оглушения"></label>
+    <div class="mxh" style="margin-top:14px">
+     <div class="mxm"><div class="mt"><span class="mu">Порог громкости</span><b class="bigv" id="limThv">95%</b></div><input type="range" class="sl" id="limTh" min="50" max="100" value="95" style="--v:90%" aria-label="Порог громкости"></div>
+     <div class="mxm"><div class="mt"><span class="mu">Максимальное снижение</span><b class="bigv" id="limCv">50%</b></div><input type="range" class="sl" id="limCut" min="10" max="90" value="50" style="--v:50%" aria-label="Максимальное снижение"></div>
+    </div>
+    <div class="mxh" style="margin-top:14px">
+     <div class="mxm"><div class="mt"><span class="mu">Скорость снижения</span><b class="bigv" id="limAv">50 мс</b></div><input type="range" class="sl" id="limAt" min="20" max="1000" value="50" style="--v:3%" aria-label="Скорость снижения"></div>
+     <div class="mxm"><div class="mt"><span class="mu">Скорость возврата громкости</span><b class="bigv" id="limRv">2 с</b></div><input type="range" class="sl" id="limRel" min="300" max="8000" value="2000" style="--v:22%" aria-label="Скорость возврата громкости"></div>
+    </div>
+    <div class="mxd" style="margin-top:12px"><label>Готовые настройки скорости<select id="limPre"><option value="soft">Мягко: плавно, музыка не «дышит»</option><option value="std">Стандарт</option><option value="hard">Жёстко: быстро давит скачки</option><option value="custom">Свои</option></select></label></div>
+   </div>
+   <div id="mx" style="margin-top:14px"></div>
+  </section>
+
+  <section class="page" id="music">
+   <div class="ph"><div><h1>Заказ музыки <span class="tag">YouTube</span></h1><p class="sub">Заказы через награду Twitch или команду !song · поиск без API-ключа · очередь сохраняется</p></div>
+    <label class="mo-open"><input type="checkbox" class="sw" id="moOpen" checked><span id="moOpenT">Заказы открыты</span></label></div>
+   <div class="mc-state mo-demo" id="moStatus" data-s="warn" role="status"><i class="dot"></i><div class="mc-st"><p id="moStatusTitle">Музыкальная очередь подключается…</p><p class="mc-note" id="moStatusText">Воспроизведение использует встроенный плеер YouTube. Доступность отдельных роликов зависит от настроек автора и ограничений YouTube.</p></div></div>
+   <div class="mo-grid">
+    <div class="mo-main">
+     <div class="card mo-addc">
+      <div class="mo-add"><div class="mo-field"><input type="text" id="moIn" placeholder="Ссылка YouTube или название трека" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="moHint"><span class="mo-kind" id="moKind" hidden></span></div><button class="pri" id="moAdd" type="button">Добавить</button><button id="moChk" type="button">Проверить трек</button></div>
+      <p class="mo-hint" id="moHint">Принимаем только YouTube: ссылку на видео или название, трек найдём сами.</p>
+      <div class="mo-prev" id="moPrev" hidden></div>
+      <div id="moSearchResults" class="mo-results" hidden></div>
+     </div>
+     <div class="card mo-q">
+      <div class="mo-qh"><h2>Очередь</h2><button id="moClr" type="button">Очистить очередь</button></div>
+      <div id="moList"></div>
+      <div class="mo-foot" id="moFoot"></div>
+     </div>
+    </div>
+    <aside class="mo-side">
+     <div class="card mo-now" id="moNow"></div>
+     <div class="card mo-set">
+      <h2>Как показывать на стриме</h2>
+      <div class="seg mo-view" id="moView" role="group" aria-label="Вид на стриме"><button type="button" data-v="proj" class="on" aria-pressed="true">Проектор</button><button type="button" data-v="mini" aria-pressed="false">Простой плеер</button><button type="button" data-v="snd" aria-pressed="false">Только звук</button></div>
+      <p class="mo-vd" id="moVd"></p>
+      <h2 class="mo-h2">Правила заказа</h2>
+      <div class="two"><label>Треков от одного зрителя<input type="number" id="moLim" min="1" max="10" value="2"></label><label>Самый длинный трек, мин<input type="number" id="moLen" min="1" max="30" value="7"></label></div>
+      <div class="two"><label>Всего в очереди<input type="number" id="moMax" min="1" max="100" value="30"></label><label>Кто может заказывать<select id="moWho"><option value="all">Все зрители</option><option value="subs">Подписчики</option><option value="mods">Модераторы</option></select></label></div>
+      <p class="mo-hint">Для !song действуют открытие заказов, роль, лимит на зрителя и размер очереди. Проверка длительности трека пока не выполняется. Twitch-награды принимаются по их настройкам.</p>
+     </div>
+    </aside>
+   </div>
+  </section>
+
+  <section class="page" id="auction">
+   <div class="ph"><div><h1>Аукцион</h1><p class="sub">Каждая ставка продлевает таймер. Побеждает лот с наибольшей суммой</p></div><div class="seg gsw"><button data-go="auction" class="on">Аукцион</button><button data-go="wheel">Колесо фортуны</button></div><button class="pri" id="aCfg" style="margin-left:8px">Настроить</button></div>
+   <div class="iw">
+    <div class="iw-main">
+     <div class="card ia-stage" id="aStage" data-s="idle">
+      <div class="ia-top"><span class="ia-chip" id="aSt">Остановлен</span><span class="mu ia-hint" id="aHint"></span></div>
+      <div class="ia-t num" id="aT">05:00</div>
+      <div class="ia-prog"><i id="aPr"></i></div>
+      <div class="ia-ctl"><button class="pri" id="aGo">Запустить</button><button id="aEnd">Завершить</button><button id="aRst">Сбросить</button></div>
+      <div class="winb ia-win" id="aWin" hidden></div>
+     </div>
+     <div class="card"><div class="ia-h"><h2>Лоты</h2><span class="mu" id="aSum"></span></div>
+      <div id="aLots"></div>
+      <div class="ia-add"><input type="text" id="aNew" placeholder="Название нового лота" maxlength="60"><button id="aAdd">Добавить лот</button></div></div>
+    </div>
+    <div class="iw-side">
+     <div class="card"><h2>Настройки</h2>
+      <div class="two"><label class="fl">Длительность, мин<input type="number" id="aDur" min="1" max="120" value="5"></label><label class="fl">Продление за ставку, сек<input type="number" id="aExt" min="0" max="300" value="30"></label></div>
+      <div class="two"><label class="fl">Мин. ставка<input type="number" id="aMin" min="1" value="10"></label><label class="fl">Валюта<input type="text" id="aCur" maxlength="4" value="₽"></label></div>
+      <label class="ia-sw"><input type="checkbox" class="sw" id="aChat" checked><span>Принимать ставки из чата</span></label>
+      <label class="ia-sw"><input type="checkbox" class="sw" id="aPts"><span>Принимать ставки за баллы канала</span></label>
+      <p class="mu ia-cmd">Команда в чате: <code>!ставка 2 150</code> — 150 на лот №2; <code>!ставка Hades 150</code> — по названию; <code>!ставка 150</code> — на лидера.</p>
+      <p class="mu ia-cmd">За баллы: в «Наградах» выберите награде действие «Ставка в аукцион» и включите комментарий. Зритель при выкупе пишет номер лота, ставка равна цене награды.</p></div>
+     <div class="card"><h2>Топ участников</h2><div id="aTop"></div></div>
+     <div class="card"><h2>Тестовая ставка</h2>
+      <div class="two"><label class="fl">Зритель<input type="text" id="aWho" value="mint_fox" maxlength="30"></label><label class="fl">Сумма<input type="number" id="aAmt" min="1" value="50"></label></div>
+      <label class="fl">Лот<select id="aSel"></select></label><button id="aBid" style="width:100%">Сделать ставку</button></div>
+     <div class="card"><h2>Последние ставки</h2><div id="aLog"></div></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="page" id="wheel">
+   <div class="ph"><div><h1>Колесо фортуны</h1><p class="sub">Чем больше вес сегмента, тем выше шанс выпадения</p></div><div class="seg gsw"><button data-go="auction">Аукцион</button><button data-go="wheel" class="on">Колесо фортуны</button></div><button class="pri" id="wCfg" style="margin-left:8px">Настроить</button></div>
+   <div class="iw">
+    <div class="iw-main">
+     <div class="card iw-wheel">
+      <div id="wBox" class="iw-box"><canvas id="wC" width="920" height="920"></canvas><div class="wmx">Максимальный раскрут!</div></div>
+      <div class="big iw-res" id="wRes"></div>
+      <div class="iw-pw"><div class="pl"><span id="wPl">Сила 0%</span><span>макс</span></div><div class="pwr" id="wPwr"><i id="wPw"></i></div>
+       <button class="pri iw-go" id="wGo"></button>
+       <div class="iw-opts"><label class="ia-sw"><input type="checkbox" class="sw" id="wRm"><span>Убирать победителя</span></label><label class="ia-sw"><input type="checkbox" class="sw" id="wSnd" checked><span>Звук</span></label></div>
+       <p class="mu iw-help">Удерживайте кнопку — сила растёт; отпустите — колесо крутится. Пока оно вращается, нажимайте кнопку или колесо, чтобы подкрутить.</p></div>
+     </div>
+    </div>
+    <div class="iw-side">
+     <div class="card"><div class="ia-h"><h2>Сегменты</h2><span class="mu" id="wSum"></span></div><div id="wSeg"></div>
+      <div class="ia-add"><input type="text" id="wNew" placeholder="Новый сегмент" maxlength="60"><button id="wAdd">Добавить</button></div>
+      <div class="iw-bt"><button id="wImp">Взять лоты из аукциона</button><button id="wShf">Перемешать</button><button id="wRst">Сбросить</button></div></div>
+     <div class="card"><h2>История</h2><div id="wHist"></div></div>
+    </div>
+   </div>
+  </section>
+
+  <section class="page" id="ptset">
+   <div class="ph"><div><h1>Настройки баллов</h1><p class="sub">Награды канала Twitch и что программа делает, когда зритель их выкупает</p></div></div>
+   <div class="rwx" id="rwX">
+    <div class="card" id="cRw"><h2><span class="mono t" aria-hidden="true">T</span><span class="ct">Награды за баллы канала</span><i class="dot" id="rwDot"></i></h2>
+     <p class="mu" id="rwMsg">Войдите в Twitch, чтобы увидеть награды.</p>
+     <div id="rwBtns"></div>
+     <div id="rwDraft" hidden></div>
+     <div id="rwForm" hidden>
+      <label class="fl">Название награды (до 45 знаков)<input type="text" id="rwTitle" maxlength="45" autocomplete="off" aria-label="Название награды"></label>
+      <label class="fl">Цена в баллах<input type="number" id="rwCost" min="1" value="100" aria-label="Цена награды в баллах"></label>
+      <label class="fl">Что делать<select id="rwAct" aria-label="Действие новой награды"></select></label>
+      <label class="fl rwask"><input type="checkbox" id="rwAsk">Зритель пишет комментарий при выкупе</label>
+     </div>
+     <div id="rwList"></div>
+     <h3 class="rwsec">Последние выкупы</h3>
+     <div id="rwRecent"></div></div>
+    <aside class="card" id="rwInsp" aria-label="Настройки выбранной награды" hidden></aside>
+   </div>
+  </section>
+
+  <section class="page" id="points">
+   <div class="ph"><div><h1>Баллы <span class="pt-badge">запускается в программе</span></h1><p class="sub">Что происходит, когда зритель тратит баллы канала: ноды и связи</p></div>
+    <div class="pt-bar"><div class="pt-grp pt-sc"><select id="ptSc" aria-label="Сценарий"></select><button id="ptNew" title="Создать новый сценарий">+ Сценарий</button></div><div class="pt-grp"><button id="ptUndo" disabled title="Отменить (Ctrl+Z)" aria-label="Отменить"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></button><button id="ptRedo" disabled title="Вернуть (Ctrl+Y)" aria-label="Вернуть"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></svg></button></div><div class="pt-grp"><button id="ptTest" class="pt-test" disabled title="Работает в приложении: прогоняет сценарий с выдуманным зрителем">▶ Тест выкупа</button><button id="ptDup" title="Сделать копию сценария">Дубль</button><button id="ptDel" class="pt-del" title="Удалить сценарий">Удалить</button></div><button id="ptSw" class="pt-sw" role="switch" aria-checked="true" title="Включить или выключить сценарий"><i></i><span>Включён</span></button></div></div>
+   <details class="pt-how"><summary>Как пользоваться</summary><p class="mu pt-note">Ноды можно двигать и соединять: потяните за кружок справа (выход) к входу другой ноды или наоборот — от входа к выходу. Колесо мыши меняет масштаб, пустое место холста (или средняя кнопка мыши) двигает весь холст куда угодно. Несколько нод выделяются рамкой на правой кнопке мыши (или Shift/Ctrl + щелчок); Ctrl+A, Ctrl+C/V/D, стрелки и Delete работают с выделенными. Сценарий запускается, когда зритель выкупает награду с тем же названием, что в ноде «Выкуп награды» (пусто — любая), и сценарий включён. Работают ноды: Выкуп награды, Условие, Рандом, Пауза, Алерт, Медиа, Звук, Выполнено, Вернуть баллы. «Ответ в чат», «Заказ трека» и «Лот аукциона» пока не работают. «Тест выкупа» прогоняет сценарий с выдуманным зрителем: показы идут в оверлей, выкуп в Twitch не трогается. «Выполнено» и «Вернуть баллы» Twitch разрешает только для наград, созданных в StreamAssist (кнопка «Создать награду» в «Подключениях»). Запускает сценарии программа; в обычном браузере это только редактор.</p></details>
+   <div class="pt-wrap insp-off" id="ptWrap">
+    <aside class="pt-pal" id="ptPal" aria-label="Палитра нод"></aside>
+    <div class="pt-cvw"><div class="pt-cv" id="ptCv"><div class="pt-sz" id="ptSz"><div class="pt-in" id="ptIn"><svg id="ptSvg" width="800" height="500" aria-hidden="true"></svg></div></div></div>
+     <div class="pt-zm"><button id="ptZo" aria-label="Уменьшить" title="Уменьшить">−</button><button id="ptZr" title="Вернуть масштаб 100%">100%</button><button id="ptZi" aria-label="Увеличить" title="Увеличить">+</button><button id="ptZf" title="Показать все ноды сразу">Вписать</button></div></div>
+    <aside class="pt-insp" id="ptInsp" aria-label="Инспектор"></aside>
+   </div>
+  </section>
+
+  <section class="page" id="memecoins">
+   <div class="ph"><div><h1>Мемкоины <span class="pt-badge">неофициальный способ</span></h1><p class="sub">Награда Twitch → сколько мемкоинов MemeAlerts получит зритель</p></div></div>
+   <div class="mc-state" id="mcState" data-s="load" role="status">
+    <i class="dot" id="mcDot"></i>
+    <div class="mc-st"><p id="mcMsg">Загружаем…</p><p class="mc-note" id="mcNote"></p></div>
+    <div class="mc-fix" id="mcFix"></div>
+   </div>
+   <div class="mc-layout">
+   <div class="mc-main">
+   <div class="seg mc-tabs" id="mcTabs" role="tablist" aria-label="Как выдавать мемкоины">
+    <button type="button" role="tab" id="mcTabR" data-t="rewards" class="on" aria-selected="true" aria-controls="mcCard">За баллы <span class="mc-cnt" id="mcCnt" hidden></span></button>
+    <button type="button" role="tab" id="mcTabG" data-t="give" aria-selected="false" aria-controls="mcGive">Вручную</button>
+   </div>
+
+   <div class="card mc-pane" id="mcCard" role="tabpanel" aria-labelledby="mcTabR">
+    <div class="mc-bar"><h2>Награды канала</h2><div id="mcBtns"></div></div>
+    <div id="mcList"></div>
+   </div>
+
+   <div class="card mc-pane" id="mcGive" role="tabpanel" aria-labelledby="mcTabG" hidden>
+    <p class="mc-lead">Выдайте мемкоины зрителям сами, без выкупа награды. Число получит КАЖДЫЙ отмеченный зритель.</p>
+    <p class="mu mc-gmsg" id="mcGMsg">Загружаем…</p>
+    <div class="mc-work" id="mcGWork">
+     <div class="mc-viewers">
+      <div id="mcGCtl"></div>
+      <div id="mcGList"></div>
+     </div>
+     <aside class="mc-give" id="mcGAside" aria-label="Выдача">
+      <h2>Выдача</h2>
+      <div id="mcGAmt"></div>
+      <p class="mc-sum" id="mcGSum"></p>
+      <div id="mcGBtns"></div>
+      <div id="mcGRun"></div>
+      <p class="mc-hint">Выдача необратима, поэтому кнопка просит подтвердить вторым щелчком. Выдачи идут по одному, в одной очереди с выкупами.</p>
+     </aside>
+    </div>
+   </div>
+     </div>
+   <aside class="card mc-help" id="mcHelp" aria-label="Как это работает">
+    <h2>Как это работает</h2>
+    <ol class="mc-flow">
+     <li><b>Зритель выкупает награду</b><span>за баллы канала</span></li>
+     <li><b>Пишет свой ник</b><span>из MemeAlerts, в комментарии к награде</span></li>
+     <li><b>Получает мемкоины</b><span>выкуп закрывается сам</span></li>
+    </ol>
+    <details class="mc-more" id="mcHow"><summary>Что если что-то пошло не так</summary>
+          <p>Награда из таблицы выдаёт мемкоины и закрывает выкуп сама. Сценарии раздела «Баллы» на неё тоже работают (алерт, звук, картинка), но их ноды выдачи и закрытия выкупа ничего не делают, поэтому ничего не задваивается. Всё получилось — выкуп «выполнен». Не получилось — «отменён», баллы вернулись, а зрителю пишут в чат, что делать.</p>
+     <p id="mcNick">Ник в MemeAlerts зритель пишет в комментарии к награде: ищем именно его (ведущий «@» не нужен). Если комментария нет, ищем по имени в Twitch. Награда группы «Мемкоины» просит комментарий сама; у других наград включите «Требовать ввод текста». Ошибся в нике — выкуп отменится, баллы вернутся. Текст подсказки зрителю (по умолчанию «Напишите комментарий») можно поменять на сайте Twitch.</p>
+     <p>Выдавать можно только за награды, созданные в StreamAssist (группа «Мемкоины» в «Подключениях»).</p>
+    </details>
+    <details class="mc-more" id="mcGuide" open><summary>Инструкция для зрителей</summary>
+     <p>Готовый текст для описания награды, панели под стримом и закрепа. В чат программа сама пишет итог каждой выдачи (нужен вход в Twitch с правом писать в чат: «Подключения» → «Выйти» → «Войти»).</p>
+     <textarea id="mcGuideTx" readonly rows="6" style="width:100%;resize:vertical"></textarea>
+     <button class="btn" id="mcGuideCp" type="button">Скопировать инструкцию</button>
+    </details>
+   </aside>
+   </div>
+  </section>
+
+  <section class="page" id="bot"><div class="empty"><div><h2>Раздел «Бот»</h2><p>Здесь пока ничего нет</p></div></div></section>
+
+  <section class="page" id="settings">
+   <div class="ph"><div><h1>Настройки</h1><p class="sub">Поведение и внешний вид LiveAssist</p></div></div>
+   <div class="set">
+
+    <div class="card set-card">
+     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 010 18"/></svg>Внешний вид</h2>
+
+     <div class="set-row set-col">
+      <div class="set-t"><b>Тема</b><span class="mu">Цвета интерфейса программы. Оверлей в OBS от темы не зависит</span></div>
+      <div class="theme-grid" id="themeGrid" role="radiogroup" aria-label="Тема интерфейса"></div>
+      <div class="th-imp">
+       <div class="set-t"><b>Из других программ FoxFire</b><span class="mu">Скопировать тему из установленной программы (например, FoxFire Hub). Копия остаётся, даже если программу удалить</span></div>
+       <div class="th-found" id="thFound"></div>
+       <div class="th-imp-row"><button type="button" id="thScan">Найти темы</button><button type="button" id="thClear">Убрать импортированные</button></div>
+       <label class="th-follow"><input type="checkbox" id="thFollow"><span>Следовать теме FoxFire Hub: когда в Hub нажато «Применить ко всем программам», тема сменится и здесь</span></label>
+      </div>
+      <div class="cth" id="customEd" hidden>
+       <div class="cth-h"><span><b>Настройка своей темы</b><em class="mu">Остальные цвета (линии, подсветки, тени) подберутся сами. Изменения видны сразу</em></span><button type="button" id="cthReset">Сбросить</button></div>
+       <div class="cth-sw" id="cthSw" role="group" aria-label="Готовые акценты"></div>
+       <div class="cth-g">
+        <label class="cth-f"><input type="color" id="cthAc"><span><b>Акцент</b><em class="mu">Кнопки, выбранные пункты, значки</em></span><code id="cthAcV"></code></label>
+        <label class="cth-f"><input type="color" id="cthBg"><span><b>Фон</b><em class="mu">Основной фон окна</em></span><code id="cthBgV"></code></label>
+        <label class="cth-f"><input type="color" id="cthPn"><span><b>Карточки</b><em class="mu">Блоки, окна, меню</em></span><code id="cthPnV"></code></label>
+        <label class="cth-f"><input type="color" id="cthTx"><span><b>Текст</b><em class="mu">Основной цвет надписей</em></span><code id="cthTxV"></code></label>
+       </div>
+      </div>
+     </div>
+
+     <div class="set-row set-col" id="styleSw">
+      <div class="set-t"><b>Углы</b><span class="mu">Форма кнопок, карточек и полей</span></div>
+      <div class="opt-grid" role="radiogroup" aria-label="Углы интерфейса">
+       <button type="button" class="opt" data-s="strict" role="radio" aria-checked="true"><span class="opt-pv strict"><i></i><i></i></span><span class="opt-t"><b>Строгий</b><em>Прямые углы</em></span></button>
+       <button type="button" class="opt" data-s="soft" role="radio" aria-checked="false"><span class="opt-pv soft"><i></i><i></i></span><span class="opt-t"><b>Мягкий</b><em>Скруглённые углы</em></span></button>
+      </div>
+     </div>
+
+     <label class="set-row" for="motionTg">
+      <span class="set-t"><b>Анимации</b><span class="mu">Плавное появление блоков, переходы и подсветка. Отключите, если программа работает на слабом компьютере</span></span>
+      <input type="checkbox" class="sw" id="motionTg" checked>
+     </label>
+    </div>
+
+    <div class="card set-card">
+     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-14 9z"/></svg>Запуск приложения</h2>
+     <label class="set-row" for="showSplashToggle">
+      <span class="set-t"><b>Показывать экран загрузки</b><span class="mu">При включении LiveAssist показывает анимированную заставку при запуске. Отключите, чтобы сразу открывать основной интерфейс</span></span>
+      <input type="checkbox" class="sw" id="showSplashToggle">
+     </label>
+    </div>
+
+    <div class="card set-card">
+     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg>Оповещения</h2>
+     <label class="set-row" for="linkSoundTg">
+      <span class="set-t"><b>Звук при потере связи с чатом</b><span class="mu">Сигнал, когда пропадает связь с чатом Twitch или YouTube (повторяется раз в 30 секунд, пока связи нет) и короткий звук, когда она вернулась. Значок в панели задач мигает красным независимо от этой настройки</span></span>
+      <input type="checkbox" class="sw" id="linkSoundTg" checked>
+     </label>
+     <div class="set-row">
+      <span class="set-t"><b>Проверить звук</b><span class="mu">Если звука нет, один раз кликните по окну программы: браузеру нужно разрешение на звук</span></span>
+      <button type="button" id="linkSoundTest">Проверить</button>
+     </div>
+    </div>
+
+    <div class="card set-card" id="tabsCard">
+     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Вкладки меню</h2>
+     <div class="set-row set-col"><div class="set-t"><span class="mu">Уберите вкладки, которыми не пользуетесь: меню станет короче. «Обзор», «Подключения» и «Настройки» остаются всегда</span></div></div>
+     <div id="tabsCfg"></div>
+    </div>
+
+    <div class="card set-card" id="devCard">
+     <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Режим разработчика</h2>
+     <label class="set-row" for="devTg">
+      <span class="set-t"><b>Режим разработчика</b><span class="mu">Для функций, которые ещё в разработке. Включайте, только если знаете, зачем это нужно</span></span>
+      <input type="checkbox" class="sw" id="devTg">
+     </label>
+     <div id="devPanel" hidden>
+      <div class="set-row">
+       <span class="set-t"><b>Тест обрыва связи</b><span class="mu">Показывает плашку «нет связи с чатом» на 4 секунды и затем «связь восстановлена». Настоящее подключение не трогает</span></span>
+       <button type="button" id="linkTest">Проверить</button>
+      </div>
+      <label class="set-row" for="statTest">
+       <span class="set-t"><b>Тест статистики</b><span class="mu">Показывает в «Обзоре» выдуманные эфиры, график и чат, чтобы оценить вид. Настоящая история не меняется и не стирается</span></span>
+       <input type="checkbox" class="sw" id="statTest">
+      </label>
+      <div class="set-row">
+       <span class="set-t"><b>Предупреждение VR-виджета</b><span class="mu">Показывается при первом открытии вкладки «VR-виджет». Верните его, чтобы увидеть снова</span></span>
+       <button type="button" id="vrGateReset">Показать снова</button>
+      </div>
+      <div class="set-row">
+       <span class="set-t"><b>Знакомство лиса</b><span class="mu">Короткое знакомство с лисом и предложение экскурсии. Показывается после обновления версии</span></span>
+       <button type="button" id="foxIntroReset">Показать снова</button>
+      </div>
+      <div class="set-row">
+       <span class="set-t"><b>Экран первой настройки</b><span class="mu">Полный прогон как при первом запуске: сбрасывает настройку и выбранные вкладки и перезапускает окно. Вход в Twitch настоящий</span></span>
+       <button type="button" id="welcomeReplay">Проверить</button>
+      </div>
+      <div class="set-row set-col">
+       <div class="set-t"><b>Вкладки в разработке</b><span class="mu">Эти вкладки пока не готовы и скрыты из меню. Включите, чтобы посмотреть, как они выглядят сейчас</span></div>
+      </div>
+      <div id="devTabs"></div>
+      <div class="set-row set-col">
+       <div class="set-t"><b>Виджеты в разработке</b><span class="mu">Эти виджеты есть в редакторе, но в OBS пока не отображаются. Выключены, пока вы их не включите. Уже добавленные на сцену слои не удаляются</span></div>
+      </div>
+      <div id="devList"></div>
+     </div>
+    </div>
+
+    <button type="button" class="fox-call-button" id="foxCall" aria-controls="foxMascotDock" aria-label="Позвать помощника" title="Позвать помощника">
+     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c.4 3.300-1.200 4.900-2.800 6.700C7.700 10.400 6 12.300 6 15a6 6 0 0 0 12 0c0-1.900-.8-3.400-1.800-4.600-.2 1.200-.8 2-1.700 2.400.6-3.800-.2-7.600-2.500-10.800z"/></svg>
+    </button>
+    <div class="fox-mascot-dock" id="foxMascotDock" aria-label="Маскот FoxFire">
+     <div class="fox-speech" id="foxSpeech" aria-live="polite" hidden>Фыр!</div>
+     <button type="button" class="fox-mascot-button" id="foxMascot" aria-label="Открыть помощь лиса" title="Открыть помощь">
+      <img src="assets/mascot/fox-idle.png" alt="Маскот-лис" draggable="false">
+     </button>
+    </div>
+
+   </div>
+  </section>
+
+  <section class="page" id="conn">
+   <div class="ph"><div><h1>Подключения</h1><p class="sub"><b id="connCount">Подключено 0 из 7</b> · Аккаунты и сервисы, с которыми работает LiveAssist</p></div></div>
+   <div class="cgrp"><h3>Чат и трансляция</h3><div class="grid g3">
+    <div class="card" id="cTw"><h2><span class="mono t" aria-hidden="true">T</span><span class="ct">Twitch: чат</span><i class="dot" id="twDot"></i></h2><p class="mu" id="twMsg" style="margin-bottom:14px">Проверяем…</p>
+     <div id="twForm" hidden style="margin-bottom:12px"><input type="text" id="twIn" placeholder="Канал: shroud или ссылка" aria-label="Канал Twitch" autocomplete="off" spellcheck="false"></div>
+     <div id="twBtns"></div></div>
+    <div class="card" id="cYt"><h2><span class="mono y" aria-hidden="true">Y</span><span class="ct">YouTube</span><i class="dot" id="ytDot"></i></h2><p class="mu" id="ytMsg" style="margin-bottom:14px">Проверяем…</p>
+     <div id="ytForm" hidden style="margin-bottom:12px"><input type="text" id="ytIn" placeholder="Канал: @имя, ссылка или ID (UC…)" aria-label="Канал YouTube" autocomplete="off" spellcheck="false">
+      <div class="seg" id="ytMode" style="margin-top:8px"><button data-m="nokey" class="on">Без ключа</button><button data-m="apikey">API-ключ</button></div>
+      <input type="text" id="ytKey" hidden placeholder="API-ключ YouTube" aria-label="API-ключ YouTube" autocomplete="off" spellcheck="false" style="margin-top:8px;-webkit-text-security:disc"></div>
+     <div id="ytBtns"></div></div>
+   </div></div>
+   <div class="cgrp"><h3>Баллы и донаты</h3><div class="grid g3">
+    <div class="card" id="cTa"><h2><span class="mono t" aria-hidden="true">T</span><span class="ct">Twitch: баллы</span><i class="dot" id="taDot"></i></h2><p class="mu" id="taMsg" style="margin-bottom:14px">Проверяем…</p>
+     <p class="mu" id="taPts" hidden style="margin:-6px 0 14px"></p>
+     <div id="taCode" hidden style="margin-bottom:12px;font-size:26px;font-weight:700;letter-spacing:.18em" aria-label="Код для ввода на twitch.tv"></div>
+     <div id="taBtns"></div></div>
+    <div class="card" id="cDn"><h2><span class="mono d" aria-hidden="true">D</span><span class="ct">Донаты</span><i class="dot" id="dnDot"></i></h2><p class="mu" id="dnMsg" style="margin-bottom:14px">Проверяем…</p>
+     <div id="dnForm" hidden style="margin-bottom:12px"><input type="text" id="dnIn" placeholder="Токен DonateX (Настройки → Api)" aria-label="Токен DonateX" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc"></div>
+     <div id="dnBtns"></div></div>
+    <div class="card" id="cMa"><h2><span class="mono m" aria-hidden="true">M</span><span class="ct">MemeAlerts</span><i class="dot" id="maDot"></i></h2><p class="mu" id="maMsg" style="margin-bottom:8px">Проверяем…</p>
+     <p class="mu" id="maNote" style="margin-bottom:14px"></p>
+     <p class="mu" id="maLogin" hidden style="margin-bottom:8px"></p>
+     <div class="mu" id="maHelp" hidden style="margin-bottom:12px"><ol style="margin:0;padding-left:18px">
+      <li>Войдите на memealerts.com в обычном браузере (Chrome, Edge).</li>
+      <li>Нажмите F12 и откройте вкладку Network («Сеть»). Обновите страницу (F5).</li>
+      <li>В списке запросов найдите <b>current</b> (можно вписать это слово в поле фильтра) и щёлкните по нему.</li>
+      <li>Вкладка Headers → Request Headers → строка <b>Authorization</b>: после слова Bearer идёт токен. Скопируйте его (со словом Bearer или без — подойдёт оба).</li>
+      <li>Вкладка Response того же запроса: поле <b>id</b> — это ID стримера.</li>
+      <li>Вставьте оба значения в поля ниже. Никому не показывайте токен: он даёт доступ к вашему аккаунту.</li></ol></div>
+     <div id="maForm" hidden style="margin-bottom:12px"><input type="text" id="maTok" placeholder="Токен аккаунта MemeAlerts" aria-label="Токен MemeAlerts" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc">
+      <input type="text" id="maId" placeholder="ID стримера в MemeAlerts" aria-label="ID стримера в MemeAlerts" autocomplete="off" spellcheck="false" style="margin-top:8px"></div>
+     <div id="maBtns"></div></div>
+   </div></div>
+   <div class="cgrp"><h3>Система</h3><div class="grid g3">
+    <div class="card" id="cMu"><h2><span class="mono m" aria-hidden="true">M</span><span class="ct">Музыка из Windows</span><i class="dot" id="muDot"></i></h2><p class="mu" id="muMsg" style="margin-bottom:14px">Проверяем…</p>
+     <div id="muForm" hidden><label class="fl">Откуда брать трек<select id="muSel" aria-label="Приложение, из которого брать музыку"><option value="auto">Автоматически — там, где играет музыка</option></select></label></div></div>
+    <div class="card" id="cSv"><h2><span class="mono s" aria-hidden="true">S</span><span class="ct">Локальный сервер</span><i class="dot" id="srvDot"></i></h2><p class="mu" id="srvAddr" style="margin-bottom:14px">Проверяем…</p><button id="srvCopy">Скопировать адрес</button></div>
+   </div></div>
+  </section>
+ </main>
+
+ <div class="status"><span id="stConn"><i class="dot"></i><span class="stc">Подключения: проверка…</span></span><span id="stSrv">Сервер: проверка…</span><span class="r">OBS: проверка…</span></div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<div id="cm" role="menu"></div>
+<div class="modal" id="cat"><div class="box"><div class="mh"><h2>Добавить виджет</h2><button data-close>Закрыть</button></div><div id="catl"></div></div></div>
+<div class="modal" id="rwGroups"><div class="box"><div class="mh"><h2>Группы наград</h2><button data-close>Закрыть</button></div><div id="rwgBody"></div></div></div>
+<div class="modal" id="rwConfirm"><div class="box"><div class="mh"><h2>Отправить на Twitch</h2><button data-close>Закрыть</button></div><div id="rwcBody"></div></div></div>
+<div class="modal" id="bm"><div class="box"><div class="mh"><h2>Блоки окна стримера</h2><button data-close>Закрыть</button></div><div id="bml"></div></div></div>
+<script src="js/api.js"></script>
+<script src="js/quick.js"></script>
+<script src="js/wstyle.js"></script>
+<script src="js/wfx.js"></script>
+<script src="js/wlooks.js"></script>
+<script src="js/wchat.js"></script>
+<script src="js/wplayer.js"></script>
+<script src="js/wgoal.js"></script>
+<script src="js/winter.js"></script>
+<script src="js/wviewers.js"></script>
+<script src="js/wclock.js"></script>
+<script src="js/wtext.js"></script>
+<script src="js/walert.js"></script>
+<script src="js/wmframe.js"></script>
+<script src="js/wtheme.js"></script>
+<script src="js/wpanel.js"></script>
+<script src="js/music.js"></script>
+<script src="js/diag.js"></script>
+    <script src="js/songbus.js"></script>
+<script src="js/mixer.js"></script>
+<script src="js/vrwidget.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/app.js"></script>
+<script src="js/interactive.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/sidebar.js"></script>
+<script src="js/connections.js"></script>
+<script src="js/rewards.js"></script>
+<script src="js/memecoins.js"></script>
+<script src="js/mcgive.js"></script>
+<script src="js/musicorder.js"></script>
+<script src="js/points.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/live.js"></script>
+<script src="js/counters.js"></script>
+<script src="js/history.js"></script>
+<script src="js/chatlink.js"></script>
+<script src="js/obs.js"></script>
+<script src="js/migrate.js"></script>
+<script src="js/welcome.js"></script>
+<script src="js/mascot.js"></script>
+<script src="js/crash.js"></script>
+
+<script>
+(function(){
+  var toggle = document.getElementById('showSplashToggle');
+  if (!toggle) return;
+  toggle.checked = localStorage.getItem('liveassist.showSplash') !== 'false';
+  toggle.addEventListener('change', function(){
+    localStorage.setItem('liveassist.showSplash', toggle.checked ? 'true' : 'false');
+  });
+})();
+</script>
+
+</body>
+</html>

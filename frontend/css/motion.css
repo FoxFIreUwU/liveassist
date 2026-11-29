@@ -1,0 +1,80 @@
+/* motion.css — слой движения интерфейса программы (окно стримера, оверлей-редактор, меню, окна, переключатели).
+   Виджеты чата, плеера, цели и алертов сюда не относятся: у них свои настройки анимации.
+   Дизайн не менялся: цвета, размеры и раскладка берутся из app.css. Здесь только то, как всё появляется, меняется и откликается.
+   Токены: --m-fast / --m-med / --m-slow (длительность), --m-ease (мягкое замедление), --m-spring (пружина с лёгким отскоком).
+   Отключается двумя способами: системная настройка «уменьшить анимацию» и переключатель «Анимации» в левой панели (html[data-motion=off]). */
+
+/* ——— Скругления перетекают при смене «Строгий / Мягкий» ———
+   Переменные углов объявлены как настоящие длины, поэтому одна строка на :root анимирует каждый угол во всём окне. */
+@property --r-sm{syntax:'<length>';inherits:true;initial-value:0px}
+@property --r-md{syntax:'<length>';inherits:true;initial-value:0px}
+@property --r-xs{syntax:'<length>';inherits:true;initial-value:0px}
+:root{transition:--r-sm var(--m-slow) var(--m-ease),--r-md var(--m-slow) var(--m-ease),--r-xs var(--m-slow) var(--m-ease)}
+
+/* ——— Страницы: заголовок и блоки выезжают по очереди (индекс --i ставит motion.js) ——— */
+.page.on>*{animation:mIn var(--m-slow) var(--m-ease) backwards;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes mIn{from{opacity:0;transform:translateY(12px)}}
+
+/* ——— Запуск программы: левая панель собирается один раз ——— */
+html.m-boot .rail>*:not(.rail-ind){animation:mRail .6s var(--m-ease) backwards;animation-delay:calc(var(--ri,0)*35ms)}
+html.m-boot .title{animation:mFade .5s ease-out backwards}
+@keyframes mRail{from{opacity:0;transform:translateX(-14px)}}
+@keyframes mFade{from{opacity:0}}
+
+/* ——— Левая панель: один скользящий индикатор вместо мгновенной подсветки ———
+   Работает только если motion.js его создал (класс has-ind), иначе остаётся прежняя подсветка пункта. */
+.rail{position:relative}
+.rail.has-ind a{position:relative;z-index:1}
+.rail.has-ind a.on{border-left-color:transparent;background:none}
+.rail-ind{position:absolute;left:0;top:0;width:100%;height:0;border-left:3px solid var(--ac);background:linear-gradient(90deg,rgba(var(--ac-rgb),0.1216),transparent);pointer-events:none;z-index:0;opacity:0;transition:transform var(--m-slow) var(--m-ease),height var(--m-slow) var(--m-ease),opacity var(--m-med)}
+.rail-ind.no-tr{transition:none}
+/* Группа «Интерактив» раскрывается плавно, а не прыжком */
+.rail.has-gi .gb{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--m-med) var(--m-ease)}
+.rail.has-gi .ng.open .gb{grid-template-rows:1fr}
+.rail.has-gi .gb>.gi{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s linear var(--m-med)}
+.rail.has-gi .ng.open .gb>.gi{visibility:visible;transition-delay:0s}
+/* Сворачивание панели: ширина колонки меняется плавно */
+.app{transition:grid-template-columns var(--m-med) var(--m-ease)}
+
+/* ——— Отклик на действия ——— */
+button{transition:border-color var(--m-fast),background-color var(--m-fast),color var(--m-fast),box-shadow var(--m-med),outline-color var(--m-fast),outline-offset var(--m-fast) var(--m-ease),transform var(--m-med) var(--m-spring);outline:2px solid transparent;outline-offset:4px}
+button:focus-visible{outline-color:var(--ac);outline-offset:1px}
+input[type=text],input[type=number],input[type=search],input[type=password],input:not([type]),select,textarea{transition:border-color var(--m-fast),box-shadow var(--m-med),outline-color var(--m-fast),outline-offset var(--m-fast) var(--m-ease);outline:2px solid transparent;outline-offset:4px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--ac);outline-offset:1px}
+.card,.qb,.wli,.ch,.tab{transition:border-color var(--m-med),background-color var(--m-med),box-shadow var(--m-med),color var(--m-med)}
+.card:hover{border-color:var(--line2)}
+.lyr{transition:background-color var(--m-fast),border-color var(--m-fast)}
+.title .wc span{transition:background-color var(--m-fast),color var(--m-fast)}
+.rb{transition:border-color var(--m-fast),background-color var(--m-fast),color var(--m-fast),transform var(--m-med) var(--m-spring)}
+
+/* Переключатель: цвет плавно, ползунок с пружиной и «растягивается» под пальцем */
+.sw{transition:background-color var(--m-med)}
+.sw::after{transition:left var(--m-med) var(--m-spring),width var(--m-fast) var(--m-ease)}
+.sw:active::after{width:16px}
+.sw:checked:active::after{left:12px}
+
+/* Индикаторы */
+.bar i{transition:width 1s linear}
+.dot{transition:background-color .3s,box-shadow .3s}
+.dot.ok{position:relative}
+.dot.ok::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--ok);opacity:0;animation:mPing 2.8s ease-out infinite;pointer-events:none}
+@keyframes mPing{0%{opacity:.55;transform:scale(1)}70%,100%{opacity:0;transform:scale(2.8)}}
+
+/* Уведомление выезжает снизу с пружиной и так же уходит (JS: flash() в app.js) */
+.toast{opacity:0;transform:translate(-50%,14px) scale(.96);transition:opacity var(--m-med) ease-out,transform var(--m-slow) var(--m-spring)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* Контекстное меню и подсказки левой панели появляются мягко */
+#cm{animation:mPop var(--m-med) var(--m-ease) backwards;transform-origin:top left}
+@keyframes mPop{from{opacity:0;transform:translateY(-6px) scale(.97)}}
+.rail-tip:not([hidden]){animation:mTip var(--m-med) var(--m-ease) backwards}
+@keyframes mTip{from{opacity:0;transform:translateX(-6px)}}
+
+/* Окна закрываются так же плавно, как открываются (JS: closeM() в app.js) */
+.modal.out{animation:mFdOut var(--m-fast) ease-in both}
+.modal.out .box{animation:mBoxOut var(--m-fast) ease-in both}
+@keyframes mFdOut{to{opacity:0}}
+@keyframes mBoxOut{to{opacity:0;transform:translateY(8px) scale(.98)}}
+
+/* ——— Выключатель анимаций ——— */
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important}

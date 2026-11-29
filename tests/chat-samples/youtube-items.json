@@ -1,0 +1,171 @@
+{
+ "text_with_custom_emoji_and_link": {
+  "liveChatTextMessageRenderer": {
+   "id": "y1",
+   "timestampUsec": "1700000000000000",
+   "authorName": {
+    "simpleText": "Зритель"
+   },
+   "authorExternalChannelId": "UC1",
+   "message": {
+    "runs": [
+     {
+      "text": "см. "
+     },
+     {
+      "text": "example.com",
+      "navigationEndpoint": {
+       "urlEndpoint": {
+        "url": "https://example.com"
+       }
+      }
+     },
+     {
+      "emoji": {
+       "emojiId": "UC/abc",
+       "isCustomEmoji": true,
+       "shortcuts": [
+        ":kot:"
+       ],
+       "image": {
+        "thumbnails": [
+         {
+          "url": "https://yt3.ggpht.com/emoji=w48"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ "superchat": {
+  "liveChatPaidMessageRenderer": {
+   "id": "y2",
+   "authorName": {
+    "simpleText": "Щедрый"
+   },
+   "purchaseAmountText": {
+    "simpleText": "₽500.00"
+   },
+   "headerBackgroundColor": 4278239141,
+   "message": {
+    "runs": [
+     {
+      "text": "спасибо"
+     }
+    ]
+   }
+  }
+ },
+ "supersticker": {
+  "liveChatPaidStickerRenderer": {
+   "id": "y3",
+   "authorName": {
+    "simpleText": "A"
+   },
+   "purchaseAmountText": {
+    "simpleText": "$5.00"
+   },
+   "moneyChipBackgroundColor": 4294198070,
+   "sticker": {
+    "thumbnails": [
+     {
+      "url": "//lh3.googleusercontent.com/big=s88"
+     }
+    ],
+    "accessibility": {
+     "accessibilityData": {
+      "label": "Кот машет лапой"
+     }
+    }
+   }
+  }
+ },
+ "member_new": {
+  "liveChatMembershipItemRenderer": {
+   "id": "y4",
+   "authorName": {
+    "simpleText": "Новичок"
+   }
+  }
+ },
+ "member_milestone": {
+  "liveChatMembershipItemRenderer": {
+   "id": "y5",
+   "authorName": {
+    "simpleText": "Старожил"
+   },
+   "headerPrimaryText": {
+    "runs": [
+     {
+      "text": "Member for "
+     },
+     {
+      "text": "6"
+     },
+     {
+      "text": " months"
+     }
+    ]
+   },
+   "message": {
+    "runs": [
+     {
+      "text": "люблю канал"
+     }
+    ]
+   }
+  }
+ },
+ "gift_purchase": {
+  "liveChatSponsorshipsGiftPurchaseAnnouncementRenderer": {
+   "id": "y6",
+   "authorExternalChannelId": "UCg",
+   "header": {
+    "liveChatSponsorshipsHeaderRenderer": {
+     "authorName": {
+      "simpleText": "Дарящий"
+     },
+     "primaryText": {
+      "runs": [
+       {
+        "text": "Gifted "
+       },
+       {
+        "text": "5"
+       },
+       {
+        "text": " memberships"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "gift_redemption": {
+  "liveChatSponsorshipsGiftRedemptionAnnouncementRenderer": {
+   "id": "y7",
+   "authorName": {
+    "simpleText": "Счастливчик"
+   },
+   "message": {
+    "runs": [
+     {
+      "text": "received a gift membership by "
+     },
+     {
+      "text": "Дарящий"
+     }
+    ]
+   }
+  }
+ },
+ "unknown": {
+  "liveChatNewThingRenderer": {
+   "id": "y8"
+  }
+ }
+}

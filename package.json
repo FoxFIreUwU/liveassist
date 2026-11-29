@@ -1,0 +1,35 @@
+{
+  "name": "streamassist",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Live Assist (StreamAssist) — программа для стримеров",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "check:rust": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:js": "node --test tests/wstyle.test.js tests/wplayer.test.js tests/wgoal.test.js tests/wviewers.test.js tests/wclock.test.js tests/wtext.test.js tests/widget-api.test.js tests/winter.test.js tests/live_ids.test.js tests/counters.test.js tests/wtheme.test.js tests/wlooks.test.js tests/mixer.test.js tests/layout.test.js tests/ma-login.test.js tests/chat-content.test.js tests/songbus.test.js",
+    "test:browser": "python3 tests/browser-player.py && python3 tests/browser-goal.py && python3 tests/browser-overlay.py",
+    "test:layout": "python3 tests/stress-layout.py",
+    "test:avatar": "python3 tests/browser-avatar.py",
+    "test:theme": "python3 tests/browser-theme.py",
+    "test:panel": "python3 tests/browser-panel.py",
+    "test:points": "python3 tests/browser-points.py",
+    "test:flows": "python3 tests/browser-flows.py",
+    "test:rewards": "python3 tests/browser-rewards.py",
+    "test:memealerts": "python3 tests/browser-memealerts.py",
+    "test:memecoins": "python3 tests/browser-memecoins.py",
+    "test:mcgive": "python3 tests/browser-mcgive.py",
+    "test:musicorder": "python3 tests/browser-musicorder.py",
+    "test:musicbridge": "python3 tests/browser-musicbridge.py",
+    "test:ma-login": "node --test tests/ma-login.test.js tests/chat-content.test.js",
+    "test:rust-stubs": "sh tests/rust-stubs/run.sh",
+    "test:chat-anim": "python3 tests/browser-chat-anim.py",
+    "test:chat": "node --test tests/chat-content.test.js && python3 tests/browser-chat-content.py"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^1.6.0"
+  },
+  "license": "MIT"
+}

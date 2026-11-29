@@ -1,0 +1,58 @@
+[package]
+name = "streamassist"
+version = "1.0.0"
+description = "Live Assist (StreamAssist) — программа для стримеров"
+authors = ["FoxFire Teams"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "1", features = [] }
+
+[dependencies]
+# Tauri v1 — та же версия, что в FoxFire Hub. Список features обязан совпадать
+# с "allowlist" в tauri.conf.json (иначе `tauri build` ругнётся или поправит сам).
+tauri = { version = "1", features = ["window-start-dragging", "window-maximize", "window-unmaximize", "clipboard-write-text", "dialog-open", "notification", "icon-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Запросы к YouTube Data API и DonateX. Системный TLS (на Windows — Schannel): отдельный
+# набор сертификатов не нужен. Только async-клиент, без лишних возможностей.
+reqwest = { version = "0.11", default-features = false, features = ["native-tls"] }
+# Паузы в чтении чата YouTube (только таймеры).
+tokio = { version = "1", features = ["time", "net", "sync"] }
+# События за баллы канала Twitch (EventSub по WebSocket). TLS системный (native-tls), как и в reqwest.
+tokio-tungstenite = { version = "0.21", default-features = false, features = ["connect", "native-tls"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+# Анонимный вход в чат Twitch по IRC поверх TLS (та же библиотека, что внутри reqwest).
+native-tls = "0.2"
+# Второй запуск не плодит копию, а показывает уже открытое окно.
+# Официальный плагин Tauri; для Tauri v1 он живёт в ветке "v1" репозитория plugins-workspace
+# (на crates.io лежит только версия для Tauri v2), поэтому зависимость — через git.
+tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", branch = "v1" }
+
+# Чтение музыки из Windows (системные медиа-сессии). Только на Windows; список возможностей — минимальный.
+[target.'cfg(windows)'.dependencies]
+# Последние семь возможностей (Win32_Media_Audio … Win32_Devices_FunctionDiscovery) нужны микшеру: mixer/win.rs.
+windows = { version = "0.58", features = ["Foundation", "Foundation_Collections", "Media_Control", "Storage_Streams", "Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery"] }
+# Захват системного звука (WASAPI loopback) для визуализатора, реагирующего на громкость. Только на Windows.
+cpal = "0.15"
+# Захват звука ОДНОГО приложения (например, только Яндекс Музыки). Нужна Windows 10 версии 2004 и новее.
+# Если эта библиотека не соберётся — уберите "app-loopback" из списка default ниже: программа продолжит слушать весь звук.
+wasapi = { version = "0.17", optional = true }
+
+# Токены входа Twitch — в Windows Credential Manager (решение владельца; исключение из правила про secrets.json).
+keyring = "2.3"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+# Захват звука одного приложения (нужна библиотека wasapi). Не собирается — уберите отсюда "app-loopback".
+default = ["app-loopback"]
+app-loopback = ["dep:wasapi"]
+
+# Релизная сборка: маленький .exe и минимум нагрузки в фоне (см. раздел 6 плана).
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+# Не "abort": паника в фоновом потоке (музыка, звук, микшер) не должна закрывать всю программу — вылет при первом запуске.
+panic = "unwind"
+strip = true

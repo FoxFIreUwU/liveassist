@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Программа не отвечает</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;background:#09070f;color:#f5f3f9;font-family:"Segoe UI",system-ui,sans-serif}
+body{display:grid;place-items:center;border-top:3px solid #e5615a;box-sizing:border-box;text-align:center;padding:16px}
+img{width:170px;height:auto;display:block;margin:0 auto 4px}
+h1{font-size:18px;margin:0 0 8px}
+p{margin:0 0 16px;color:#948fa3;font-size:13px;line-height:1.5}
+.b{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:inherit;font-size:13px;padding:8px 14px;color:#f5f3f9;background:#131020;border:1px solid rgba(255,255,255,.18);border-radius:4px;cursor:pointer}
+button:hover{border-color:#ff7a1a}
+button.pri{background:#ff7a1a;border-color:#ff7a1a;color:#1a0a00;font-weight:600}
+main{width:100%;height:100%;display:grid;place-content:center}
+main>img,main>h1,main>p{pointer-events:none;user-select:none}
+</style></head><body data-tauri-drag-region><main data-tauri-drag-region>
+<img src="assets/mascot/fox-sad.png" alt="Грустный лис" draggable="false">
+<h1>Программа не отвечает</h1>
+<p>Окно LiveAssist больше 20 секунд не подаёт признаков жизни. Возможно, оно просто занято. Подождите немного или закройте программу и запустите её снова.</p>
+<div class="b"><button class="pri" id="wait">Подождать</button><button id="quit">Закрыть программу</button></div>
+</main>
+<script>
+(function(){var T=window.__TAURI__;function call(c){try{T.tauri.invoke(c)}catch(e){}}
+document.getElementById('wait').onclick=function(){call('watchdog_close_notice')};
+document.getElementById('quit').onclick=function(){call('watchdog_quit')};})();
+</script></body></html>

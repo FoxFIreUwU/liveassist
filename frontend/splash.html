@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Заставка Live Assist</title>
+<style>
+  /* Заставка живёт в iframe поверх программы (см. index.html → __mountSplash).
+     Здесь только холст на весь экран: вся картинка рисуется кодом ниже, внешних файлов и шрифтов нет. */
+  html, body { height: 100%; margin: 0; background: #06050b; overflow: hidden; }
+  #stage { position: fixed; top: 0; left: 0; right: 0; bottom: 0; }
+  #cv { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div id="stage" role="img" aria-label="Live Assist"><canvas id="cv" aria-hidden="true"></canvas></div>
+
+<script>
+/* ============================================================================================
+   Заставка Live Assist.
+
+   Сюжет (кадр за кадром):
+   1. «Макро». Камера вплотную к краю рамки значка. Вдоль неё бежит комета света: она греет металл,
+      рассыпает искры, освещает пыль. Пока программа грузится, бег идёт по кругу — это и есть индикатор.
+   2. «Готово». Программа сообщила, что загрузилась: камера отъезжает, свет ускоряется и замыкает контур.
+   3. «Включение». Контур вспыхивает волной в обе стороны, экран монитора загорается, искра перескакивает
+      на молнию, молния обводится светом и зажигается неоновым миганием — это главный момент.
+   4. Название «пишется» светом буква за буквой, остывая из белого в цвет.
+   5. Блик по готовому логотипу, пауза, и заставка растворяется — под ней уже готовая программа (вкладки слева выезжают по очереди).
+
+   Всё считается как чистая функция времени (draw(t)), поэтому кадр можно получить в любой момент:
+   window.laSeek(t) — нарисовать кадр, window.laReady() — «программа готова». Так заставку проверяют по кадрам.
+
+   Связь с программой (не менять, на это опирается index.html):
+     ← {type:'liveassist-theme', vars:{...}}   цвета темы (берём --bg0, --panel, --tx-main, --ac)
+     ← {type:'liveassist-ready'}               программа загрузилась
+     → {type:'liveassist-splash-leave', ms}    пауза кончилась, начинается растворение (программа плавно гасит окно и запускает анимацию вкладок)
+     → 'liveassist-splash-done'                заставка закончилась, можно убирать
+   ============================================================================================ */
+(function () {
+  'use strict';
+
+  /* ======================= 1. НАСТРОЙКИ (всё, что можно подкрутить) ======================= */
+  var CFG = {
+    speed: 140,     // скорость света по контуру, пока идёт загрузка, ед./сек (весь контур ≈ 918 ед.)
+    zoom: 6.4,      // насколько крупно «макро» в начале (во сколько раз ближе итогового логотипа)
+    tail: .30,      // длина хвоста кометы (доля всего контура)
+    lead: 12,       // насколько голова света убегает вперёд от центра кадра, ед.
+    minLoop: 1.5,   // минимум секунд ожидания, даже если программа загрузилась мгновенно
+    pull: 2.0,      // сек: отъезд камеры и замыкание контура после сигнала «готово»
+    final: 1.08,    // размер итогового логотипа (1 = как на чертеже)
+    hold: .7,       // сек: пауза с готовым логотипом перед уходом
+    out: .85        // сек: растворение заставки, под ней проявляется программа
+  };
+
+  /* Расписание после сигнала «готово» (секунды от начала отъезда). Строится из настроек выше. */
+  var T = {};
+  (function () {
+    var c = CFG.pull;
+    T.close = c;                   // контур замкнулся: вспышка
+    T.fill = c + .45;              // рамка загорелась целиком
+    T.screen = c + .1;             // экран включается
+    T.zap = c + .3;                // искра к молнии
+    T.bolt0 = c + .36;             // свет обводит молнию
+    T.ign = c + .9;                // молния зажигается (мигает и разгорается) — главный момент
+    T.stand0 = c + .78;            // свет обводит подставку
+    T.stand1 = c + 1.1;
+    T.word0 = c + 1.12;            // название начинает «писаться»
+    T.wordEnd = T.word0 + 11 * .065 + .06 + .46;
+    T.glint = T.wordEnd + .1;      // блик по готовому логотипу
+    T.exit0 = T.wordEnd + CFG.hold;
+    T.end = T.exit0 + CFG.out;
+  })();
+
+  /* ======================= 2. МАТЕМАТИКА И ЦВЕТ ======================= */
+  var TAU = Math.PI * 2, RAD = Math.PI / 180;
+  function clamp(x, a, b) { if (a === undefined) a = 0; if (b === undefined) b = 1; return x < a ? a : x > b ? b : x; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function prog(t, a, b) { return clamp((t - a) / (b - a)); }
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function rnd(k, s) { var x = Math.sin(k * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); }
+  var EZ = {
+    in2: function (x) { x = clamp(x); return x * x; },
+    in3: function (x) { x = clamp(x); return x * x * x; },
+    out2: function (x) { x = clamp(x); return 1 - (1 - x) * (1 - x); },
+    out3: function (x) { x = clamp(x); return 1 - Math.pow(1 - x, 3); },
+    io2: function (x) { x = clamp(x); return x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2; },
+    io3: function (x) { x = clamp(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; },
+    sm: function (x) { x = clamp(x); return x * x * (3 - 2 * x); }
+  };
+
+  function col(s, fb) {
+    var m;
+    s = (s === undefined || s === null ? '' : String(s)).trim();
+    if ((m = /^#([0-9a-f]{6})$/i.exec(s))) return [parseInt(m[1].substr(0, 2), 16), parseInt(m[1].substr(2, 2), 16), parseInt(m[1].substr(4, 2), 16)];
+    if ((m = /^#([0-9a-f]{3})$/i.exec(s))) return [parseInt(m[1].charAt(0) + m[1].charAt(0), 16), parseInt(m[1].charAt(1) + m[1].charAt(1), 16), parseInt(m[1].charAt(2) + m[1].charAt(2), 16)];
+    if ((m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(s))) return [+m[1], +m[2], +m[3]];
+    return fb;
+  }
+  function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+  function css(c) { return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; }
+  function rgba(c, a) { a = a < 0 ? 0 : a > 1 ? 1 : a; return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + (+a.toFixed(3)) + ')'; }
+  function lum(c) { return (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) / 255; }
+  function mk(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  /* ======================= 3. ТЕМА И ПАЛИТРА ======================= */
+  /* Значения по умолчанию = тёмная тема программы (css/app.css). Настоящие цвета приходят от программы. */
+  var TH = { '--bg0': '#06050b', '--panel': '#131020', '--tx-main': '#f5f3f9', '--ac': '#ff7a1a' };
+  var PAL = {};
+  var SP = null, BACK = null, VIG = null, NOISE = null, NOISEPAT = null;
+
+  function setPalette() {
+    var base = col(TH['--bg0'], [6, 5, 11]), panel = col(TH['--panel'], [19, 16, 32]),
+        ink = col(TH['--tx-main'], [245, 243, 249]), ac = col(TH['--ac'], [255, 122, 26]);
+    var light = lum(base) > .5;
+    PAL.light = light; PAL.base = base; PAL.ink = ink; PAL.ac = ac;
+    /* «раскалённый» цвет — светлый оттенок акцента (на светлой теме — наоборот, тёмный и насыщенный) */
+    PAL.hot = light ? mixc(ac, [28, 10, 0], .42) : mixc(ac, [255, 247, 233], .74);
+    PAL.deep = light ? mixc(ac, [18, 0, 0], .3) : mixc(ac, base, .5);
+    /* погасшее тело значка: чуть светлее фона (на светлой теме — чуть темнее) */
+    PAL.slab = light ? mixc(base, ink, .15) : (Math.abs(lum(panel) - lum(base)) < .012 ? mixc(base, ink, .09) : panel);
+    PAL.glass = light ? mixc(base, [255, 255, 255], .4) : mixc(base, ink, .022);
+    PAL.dim = mixc(PAL.slab, base, light ? .0 : .3);
+    PAL.k = light ? .62 : 1;     // яркость свечения: на светлом фоне свет «тише»
+    document.documentElement.style.background = css(base);
+    SP = null; BACK = null; VIG = null;
+  }
+  function applyTheme(v) {
+    if (!v) return;
+    var changed = false, k;
+    for (k in TH) { if (v[k] && v[k] !== TH[k]) { TH[k] = v[k]; changed = true; } }
+    if (!changed) return;                    // программа шлёт тему и когда цвета те же — зря не пересобираем заготовки
+    setPalette();
+    if (STATIC) draw(LAST);
+  }
+  function readParentTheme() {      // та же страница-родитель: берём цвета сразу, чтобы первый кадр не мигал
+    try {
+      if (window.parent && window.parent !== window) {
+        var cs = window.parent.getComputedStyle(window.parent.document.documentElement), v = {}, k;
+        for (k in TH) { var x = cs.getPropertyValue(k).trim(); if (x) v[k] = x; }
+        applyTheme(v);
+      }
+    } catch (e) { /* чужой origin — цвета придут сообщением */ }
+  }
+
+  /* ======================= 4. ГЕОМЕТРИЯ ЗНАЧКА ======================= */
+  function Poly(pts, closed) {
+    var n = pts.length, m = closed ? n : n - 1, segs = [], len = 0, i, a, b, dx, dy, l;
+    for (i = 0; i < m; i++) {
+      a = pts[i]; b = pts[(i + 1) % n]; dx = b[0] - a[0]; dy = b[1] - a[1]; l = Math.sqrt(dx * dx + dy * dy);
+      if (l < 1e-9) continue;
+      segs.push({ x: a[0], y: a[1], dx: dx / l, dy: dy / l, l: l, s: len });
+      len += l;
+    }
+    return { pts: pts, segs: segs, len: len, closed: closed };
+  }
+  function ptAt(P, d, o) {       // точка и направление на расстоянии d от начала контура
+    var L = P.len, segs = P.segs, n = segs.length, i = 0;
+    d = P.closed ? mod(d, L) : clamp(d, 0, L);
+    while (i < n - 1 && segs[i].s + segs[i].l < d) i++;
+    var g = segs[i], u = d - g.s;
+    o[0] = g.x + g.dx * u; o[1] = g.y + g.dy * u; o[2] = g.dx; o[3] = g.dy;
+    return o;
+  }
+  /* Раскладывает отрезок контура [d0,d1] на прямые куски по рёбрам и вызывает fn для каждого.
+     Замкнутый контур сам переходит через начало; расстояния в fn — в тех же числах, что передал вызывающий. */
+  function pieces(P, d0, d1, fn) {
+    var L = P.len, n = P.segs.length, i = 0, base = 0, cur, sg, s0, e0, a, b, k, sh = 0;
+    if (P.closed) { k = Math.floor(d0 / L); sh = k * L; d0 -= sh; d1 -= sh; if (d1 - d0 > L) d1 = d0 + L; }
+    else { if (d0 < 0) d0 = 0; if (d1 > L) d1 = L; }
+    if (d1 <= d0 + 1e-6) return;
+    while (i < n - 1 && P.segs[i].s + P.segs[i].l <= d0) i++;
+    cur = d0;
+    while (cur < d1 - 1e-6) {
+      sg = P.segs[i]; s0 = sg.s + base; e0 = s0 + sg.l;
+      a = cur; b = Math.min(d1, e0);
+      if (b > a + 1e-6) fn(sg.x + sg.dx * (a - s0), sg.y + sg.dy * (a - s0), sg.x + sg.dx * (b - s0), sg.y + sg.dy * (b - s0), a + sh, b + sh, i, a - s0, b - s0, sg.l);
+      cur = b;
+      if (cur >= e0 - 1e-9) { i++; if (i >= n) { if (!P.closed) break; i = 0; base += L; } }
+    }
+  }
+  /* Добавляет в текущий путь холста участок контура [d0,d1] одной ломаной. */
+  function pathRange(P, d0, d1, cont) {
+    var started = !!cont;
+    pieces(P, d0, d1, function (xa, ya, xb, yb) {
+      if (!started) { ctx.moveTo(xa, ya); started = true; }
+      ctx.lineTo(xb, yb);
+    });
+  }
+  function pathPoly(pts, closed, g) {
+    g = g || ctx;
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    if (closed) g.closePath();
+  }
+  /* Сдвиг выпуклого контура (по часовой стрелке на экране) на d наружу; углы остаются острыми. */
+  function convexOffset(pts, d) {
+    var n = pts.length, ls = [], out = [], i, a, b, dx, dy, l, A, B, wx, wy, det, t;
+    for (i = 0; i < n; i++) {
+      a = pts[i]; b = pts[(i + 1) % n]; dx = b[0] - a[0]; dy = b[1] - a[1]; l = Math.sqrt(dx * dx + dy * dy); dx /= l; dy /= l;
+      ls.push({ px: a[0] + dy * d, py: a[1] - dx * d, dx: dx, dy: dy });
+    }
+    for (i = 0; i < n; i++) {
+      A = ls[(i + n - 1) % n]; B = ls[i]; wx = B.px - A.px; wy = B.py - A.py;
+      det = -A.dx * B.dy + B.dx * A.dy;
+      t = (-wx * B.dy + B.dx * wy) / det;
+      out.push([A.px + A.dx * t, A.py + A.dy * t]);
+    }
+    return out;
+  }
+
+  /* Рамка монитора: ось (толщина 14), внешний и внутренний край. */
+  var CENV = [[128, 151], [384, 151], [396, 163], [396, 309], [384, 321], [128, 321], [116, 309], [116, 163]];
+  var OUTV = convexOffset(CENV, 7), INNV = convexOffset(CENV, -7);
+  var RIM = Poly([[256, 144]].concat(OUTV.slice(1), [OUTV[0]]), true);          // по нему бежит свет (внешний край)
+  var CEN9 = [[256, 151]].concat(CENV.slice(1), [CENV[0]]);
+  var CEN = Poly(CEN9, true);                                                    // середина рамки: по ней греется металл
+  var EDG = [];                                                                  // рёбра CEN со срезами углов
+  (function () {
+    var n = CEN9.length, i, a, b, e;
+    function cross(j) { if (j === 0) return [[256, 144], [256, 158]]; var k = j === 8 ? 0 : j; return [OUTV[k], INNV[k]]; }
+    for (i = 0; i < n; i++) {
+      a = CEN9[i]; b = CEN9[(i + 1) % n]; e = { x: a[0], y: a[1], l: Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2)) };
+      e.dx = (b[0] - a[0]) / e.l; e.dy = (b[1] - a[1]) / e.l; e.nx = e.dy; e.ny = -e.dx;
+      var ca = cross(i), cb = cross((i + 1) % n);
+      e.aO = ca[0]; e.aI = ca[1]; e.bO = cb[0]; e.bI = cb[1];
+      EDG.push(e);
+    }
+  })();
+  var INNP = Poly([[256, 158]].concat(INNV.slice(1), [INNV[0]]), true);   // внутренняя грань рамки (для отражения)
+  var BOLTV = [[264, 175], [218, 248], [246, 248], [242, 299], [294, 226], [258, 226]];
+  var BOLT = Poly(BOLTV, true);
+  var STANDV = [[211, 350], [302, 350], [302, 366], [211, 366]];
+  var STAND = Poly([[256.5, 350], [302, 350], [302, 366], [211, 366], [211, 350]], true);
+  var FIN = [256, 290];            // центр итогового кадра (значок + название)
+
+  /* ---- Название: собственное начертание из тех же «срезанных» линий, что и значок ----
+     Чертёж на сетке «высота заглавной = 100, толщина линии = 12». Каждая буква — одна-две ломаные по оси линии.
+     top — если у буквы есть косые концы, их обрезает горизонталь (ось выходит за границу и режется по top..0). */
+  var GL = {
+    L: { w: 46, s: [[[6, -100], [6, -18], [18, -6], [46, -6]]] },
+    i: { w: 12, s: [[[6, -68], [6, 0]], [[6, -91], [6, -79]]] },
+    v: { w: 56, top: -68, s: [[[2.3, -80], [28, -4], [53.7, -80]]] },
+    e: { w: 50, s: [[[6, -34], [44, -34], [44, -50], [32, -62], [18, -62], [6, -50], [6, -18], [18, -6], [50, -6]]] },
+    A: { w: 62, top: -100, s: [[[3.8, 10], [31, -103.3], [58.2, 10]], [[12.5, -30], [49.5, -30]]] },
+    s: { w: 46, s: [[[46, -62], [16, -62], [6, -52], [6, -44], [16, -34], [30, -34], [40, -24], [40, -16], [30, -6], [0, -6]]] },
+    t: { w: 38, s: [[[14, -92], [14, -18], [26, -6], [38, -6]], [[0, -62], [36, -62]]] },
+    ' ': { w: 0, s: [] }
+  };
+  var WORD = 'Live Assist', GAP = [10, 8, 7, 11, 14, 9, 14, 14, 14, 14, 12], SW = 12;
+  var WK = .345, WB = 437;          // масштаб названия и положение базовой линии (в единицах значка)
+  var G = [], TOTALW = 0, X0 = 0;
+  (function () {
+    var x = 0, i, d, st, len;
+    for (i = 0; i < WORD.length; i++) {
+      d = GL[WORD.charAt(i)];
+      st = d.s.map(function (p) { return Poly(p, false); });
+      len = 0; st.forEach(function (p) { len += p.len; });
+      G.push({ x: x, w: d.w, top: d.top, st: st, len: len, accent: i >= 5, t0: i * .065 + (i >= 5 ? .06 : 0), dur: .46 });
+      x += d.w + (GAP[i] || 0);
+    }
+    TOTALW = x; X0 = 256 - TOTALW * WK / 2;
+  })();
+
+  /* ======================= 5. ХОЛСТ И ЗАПУСК ======================= */
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d', { alpha: false });
+  var W = 1280, H = 800, DPR = 1, unit = 800 / 700;
+  var Q = { dpr: 2, grain: true, spark: 1 };          // качество (снижается само на слабом компьютере)
+  var READY = false, DONE = false, STATIC = false, RT = null, PL = null, LAST = 0;
+  var C = { s: 1, S: 1, fx: 256, fy: 290, roll: 0 };  // камера
+  var HP = [0, 0, 0, 0], HS = [0, 0], SCR = [0, 0], POS = [0, 0, 0, 0], TMP = [0, 0, 0, 0];
+
+  function resize() {
+    W = window.innerWidth || 1280; H = window.innerHeight || 800;
+    var d = Math.min(window.devicePixelRatio || 1, Q.dpr);
+    if (W * H * d * d > 4.2e6) d = Math.sqrt(4.2e6 / (W * H));
+    DPR = d; cv.width = Math.max(2, Math.round(W * d)); cv.height = Math.max(2, Math.round(H * d));
+    unit = Math.min(W, H) / 700;
+    BACK = null; VIG = null; NOISEPAT = null;
+    if (SP) draw(LAST);
+  }
+
+  /* ---- заготовки (строятся один раз и при смене темы / размера) ---- */
+  function radial(n, stops) {
+    var c = mk(n, n), g = c.getContext('2d'), r = n / 2, gr = g.createRadialGradient(r, r, 0, r, r, r), i;
+    for (i = 0; i < stops.length; i++) gr.addColorStop(stops[i][0], rgba(stops[i][1], stops[i][2]));
+    g.fillStyle = gr; g.fillRect(0, 0, n, n); return c;
+  }
+  function buildSprites() {
+    var k = PAL.k, h = PAL.hot, a = PAL.ac;
+    SP = {};
+    SP.glow = radial(256, [[0, h, k], [.06, h, .62 * k], [.16, a, .36 * k], [.36, a, .15 * k], [.62, a, .05 * k], [.85, a, .012 * k], [1, a, 0]]);
+    SP.dot = radial(64, [[0, h, 1], [.2, h, .9], [.45, a, .34], [1, a, 0]]);
+    SP.soft = radial(128, [[0, a, .5 * k], [.5, a, .2 * k], [1, a, 0]]);
+    SP.ring = radial(256, [[0, a, 0], [.7, a, 0], [.84, mixc(h, a, .45), .55 * k], [.93, a, .13 * k], [1, a, 0]]);   // мягкая ударная волна
+    BL = null; scheduleBlooms();   // тяжёлые заготовки свечения строим позже, не в первом кадре
+    if (!NOISE) {       // зерно: в сумме двух случайных — меньше резких выбросов
+      var n = 128, g, im, i, v;
+      NOISE = mk(n, n); g = NOISE.getContext('2d'); im = g.createImageData(n, n);
+      for (i = 0; i < n * n; i++) { v = (Math.random() + Math.random()) * 127.5; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+      g.putImageData(im, 0, 0);
+    }
+  }
+
+  /* Мягкое свечение формы без фильтров: рисуем форму маленьким холстом, уменьшаем в несколько раз и складываем
+     обратно — получается плавное размытие любого радиуса, работает в любом WebView. Строится один раз на тему. */
+  var BL = null, BLT = 0;
+  function scheduleBlooms() { if (BLT) return; BLT = setTimeout(function () { BLT = 0; if (!BL) buildBlooms(); }, 350); }
+  function makeBloom(x0, y0, w, h, ppu, color, drawFn, weights) {
+    var cw = Math.round(w * ppu), ch = Math.round(h * ppu), src = mk(cw, ch), g = src.getContext('2d'), i, lw, lh, c, cg;
+    g.setTransform(ppu, 0, 0, ppu, -x0 * ppu, -y0 * ppu);
+    g.fillStyle = css(color); g.strokeStyle = css(color); g.lineJoin = 'miter'; g.miterLimit = 6; g.lineCap = 'butt';
+    drawFn(g);
+    var out = mk(cw, ch), og = out.getContext('2d'), prev = src;
+    og.globalCompositeOperation = 'lighter'; og.imageSmoothingEnabled = true; og.imageSmoothingQuality = 'high';
+    for (i = 0; i < weights.length; i++) {
+      lw = Math.max(1, Math.round(cw / Math.pow(2, i + 1))); lh = Math.max(1, Math.round(ch / Math.pow(2, i + 1)));
+      c = mk(lw, lh); cg = c.getContext('2d'); cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+      cg.drawImage(prev, 0, 0, lw, lh); prev = c;
+      og.globalAlpha = weights[i]; og.drawImage(c, 0, 0, cw, ch);
+    }
+    return { cv: out, x: x0, y: y0, w: w, h: h };
+  }
+  function strokeGlyph(g, gl) {          // обводит одну букву целиком (для заготовки свечения)
+    g.save(); g.translate(X0 + gl.x * WK, WB); g.scale(WK, WK);
+    if (gl.top !== undefined) { g.beginPath(); g.rect(-20, gl.top, gl.w + 40, -gl.top); g.clip(); }
+    g.lineWidth = SW; g.lineCap = 'butt'; g.lineJoin = 'miter'; g.miterLimit = 8;
+    gl.st.forEach(function (st) { g.beginPath(); g.moveTo(st.pts[0][0], st.pts[0][1]); for (var i = 1; i < st.pts.length; i++) g.lineTo(st.pts[i][0], st.pts[i][1]); g.stroke(); });
+    g.restore();
+  }
+  function buildBlooms() {
+    var ac = PAL.ac, ink = PAL.ink, wts = [.55, .5, .42, .3, .2], wy = WB - 100 * WK - 26;
+    BL = {};
+    BL.frame = makeBloom(60, 100, 392, 320, 1, ac, function (g) { g.lineWidth = 14; pathPoly(CENV, true, g); g.stroke(); }, wts);
+    BL.bolt = makeBloom(170, 130, 172, 214, 1.5, ac, function (g) { pathPoly(BOLTV, true, g); g.fill(); }, wts);
+    BL.stand = makeBloom(160, 300, 192, 116, 1.5, ac, function (g) { pathPoly(STANDV, true, g); g.fill(); }, wts);
+    BL.gl = G.map(function (gl) {         // у каждой буквы своё свечение — оно загорается вместе с её письмом
+      return makeBloom(X0 + gl.x * WK - 26, wy, gl.w * WK + 52, 100 * WK + 52, 3, gl.accent ? ac : ink, function (g) { strokeGlyph(g, gl); }, wts);
+    });
+  }
+  function drawBloom(b, a) {              // в мировых координатах
+    if (a <= .004) return;
+    ctx.globalAlpha = a > 1 ? 1 : a; ctx.drawImage(b.cv, b.x, b.y, b.w, b.h); ctx.globalAlpha = 1;
+  }
+
+  function buildBack() {          // фон: сплошной цвет и еле заметный тёплый свет в центре (глубина)
+    var w = Math.max(2, Math.round(W / 3)), h = Math.max(2, Math.round(H / 3)), g, gr;
+    BACK = mk(w, h); g = BACK.getContext('2d');
+    g.fillStyle = css(PAL.base); g.fillRect(0, 0, w, h);
+    gr = g.createRadialGradient(w * .5, h * .46, 0, w * .5, h * .46, Math.max(w, h) * .62);
+    gr.addColorStop(0, css(PAL.light ? mixc(PAL.base, [255, 255, 255], .5) : mixc(PAL.base, PAL.ac, .04)));
+    gr.addColorStop(1, css(PAL.base));
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+  function buildVig() {           // виньетка: затемнение к краям
+    var w = Math.max(2, Math.round(W / 3)), h = Math.max(2, Math.round(H / 3)), g, gr;
+    VIG = mk(w, h); g = VIG.getContext('2d');
+    gr = g.createRadialGradient(w * .5, h * .46, Math.min(w, h) * .3, w * .5, h * .46, Math.max(w, h) * .74);
+    gr.addColorStop(0, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, PAL.light ? rgba(PAL.ink, .16) : 'rgba(0,0,0,.6)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }
+
+  /* ======================= 6. ВРЕМЯ: голова света и камера ======================= */
+  /* Ожидание: голова разгоняется (искра «зажигается» и трогается), потом бежит ровно. Путь — чистая формула. */
+  function waitDist(t) {
+    var ta = .25, tb = 1.05, v = CFG.speed, u;
+    if (t <= ta) return 0;
+    if (t < tb) { u = (t - ta) / (tb - ta); return v * (tb - ta) * (u * u * u - u * u * u * u / 2); }
+    return v * ((tb - ta) * .5 + (t - tb));
+  }
+  function hermite(x, m) { return m * x + (3 - 2 * m) * x * x + (m - 2) * x * x * x; }   // 0→1, начальный наклон m, в конце скорость 0
+  function headDist(t) {
+    if (RT === null || t < RT) return waitDist(t);
+    return PL.d0 + PL.D * hermite(prog(t - RT, 0, CFG.pull), PL.m);
+  }
+  function waitScale(t) { return CFG.zoom * (1 + .22 * (1 - EZ.out3(prog(t, 0, 1.9)))) * (1 + .018 * Math.sin(t * 1.1)) * (1 - .08 * EZ.sm(prog(t, 3, 12))); }
+  function waitRoll(t) { return (-1.7 + .5 * Math.sin(t * .8)) * RAD; }
+  function follow(t, o) {           // куда смотрит камера: чуть позади головы света, углы сглажены
+    var n = 4, k, x = 0, y = 0;
+    for (k = 0; k < n; k++) { ptAt(RIM, headDist(t - k * .05) - CFG.lead, TMP); x += TMP[0]; y += TMP[1]; }
+    o[0] = x / n; o[1] = y / n;
+  }
+  function kick(tau) { return tau < 0 ? 0 : tau < .05 ? tau / .05 : Math.exp(-(tau - .05) / .16); }
+
+  var FOL = [0, 0];
+  function camera(t, rv) {
+    var s, fx, fy, roll, x, ez, ef;
+    follow(t, FOL);
+    if (rv < 0) { s = waitScale(t); roll = waitRoll(t); fx = FOL[0]; fy = FOL[1]; }
+    else {
+      x = prog(rv, 0, CFG.pull);
+      /* отъезд: небольшой «вдох» перед стартом и мягкий перелёт в конце, как у настоящей камеры на тележке */
+      ez = EZ.io3(x) - .035 * Math.sin(Math.PI * clamp(x / .2)) + .02 * Math.sin(Math.PI * clamp((x - .8) / .2));
+      s = Math.exp(lerp(Math.log(PL.s0), Math.log(CFG.final), ez));
+      ef = EZ.io3(x);
+      fx = lerp(FOL[0], FIN[0], ef); fy = lerp(FOL[1], FIN[1], ef);
+      roll = lerp(PL.roll0, 0, EZ.io3(prog(x, .05, .95)));
+      s *= 1 + .035 * EZ.out2(prog(rv, T.close, T.exit0));          // медленный наезд, пока логотип держится
+      s *= 1 + .016 * kick(rv - T.ign);                             // «удар» при зажигании молнии
+      var sh = rv >= T.ign ? Math.exp(-(rv - T.ign) / .07) * 1.3 / (unit * s) : 0;          // и лёгкая дрожь кадра (≈1 px)
+      fx += (rnd(Math.floor(rv * 60), 1) - .5) * sh; fy += (rnd(Math.floor(rv * 60), 2) - .5) * sh;
+      /* после паузы камера стоит на месте: уход — это растворение (его делает программа), а не наезд */
+    }
+    C.s = s; C.S = s * unit; C.fx = fx; C.fy = fy; C.roll = roll;
+  }
+  function w2s(x, y, o) {
+    var dx = x - C.fx, dy = y - C.fy, cr = Math.cos(C.roll), sr = Math.sin(C.roll);
+    o[0] = W / 2 + (dx * cr - dy * sr) * C.S; o[1] = H / 2 + (dx * sr + dy * cr) * C.S; return o;
+  }
+  function worldTx() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.translate(W / 2, H / 2); ctx.rotate(C.roll); ctx.scale(C.S, C.S); ctx.translate(-C.fx, -C.fy);
+  }
+  function screenTx() { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+
+  function setReveal(t) {           // программа готова: запоминаем момент и параметры замыкания контура
+    var L = RIM.len, d0 = waitDist(t), tail0 = Math.min(CFG.tail * L, d0), D = L - tail0;
+    var v = (waitDist(t + .01) - waitDist(t - .01)) / .02;
+    RT = t;
+    PL = { d0: d0, tail0: tail0, D: D, a: d0 - tail0, m: clamp(v * CFG.pull / D, .15, 1.4), s0: waitScale(t), roll0: waitRoll(t) };
+    buildEmitters();
+  }
+
+  /* ======================= 7. ИСКРЫ И ПЫЛЬ ======================= */
+  /* Искры считаются формулой от времени рождения (без накопления состояния) — кадр можно получить в любой момент. */
+  var EMS = [];
+  var emHead = { t0: .3, t1: 1e9, rate: 46, life: [.5, 1.15], sp: [20, 150], spread: 1.3, size: [1.8, 4.2], seed: 11, mode: 'back', gain: 1, rise: 30,
+    pos: function (tb, o) { ptAt(RIM, headDist(tb), o); },
+    gate: function (tb) { var v = (headDist(tb + .02) - headDist(tb)) / .02; return clamp(v / CFG.speed * .75, .2, 1); } };
+  EMS.push(emHead);
+  EMS.push({ t0: .5, t1: 1e9, rate: 8, life: [1.3, 2.4], sp: [6, 26], spread: 2.2, size: [5, 9], seed: 17, mode: 'up', gain: .42, rise: 14, soft: true,
+    pos: function (tb, o) { ptAt(RIM, headDist(tb), o); o[2] = 0; o[3] = 0; },
+    gate: function (tb) { return emHead.gate(tb); } });
+
+  function glyphTip(g, p, o) {       // где сейчас «перо» света у буквы при прогрессе p (мировые координаты → o)
+    if (!g.st.length) { o[0] = X0 + g.x * WK; o[1] = WB; o[2] = 0; o[3] = 0; return; }   // ноль линий (пробел) — кончика пера нет
+    var ln = p * g.len, cum = 0, i, st, q;
+    for (i = 0; i < g.st.length; i++) {
+      st = g.st[i];
+      if (ln <= cum + st.len + 1e-6) { q = ptAt(st, ln - cum, TMP); break; }
+      cum += st.len;
+    }
+    if (!q) { st = g.st[g.st.length - 1]; q = ptAt(st, st.len, TMP); }
+    o[0] = X0 + (g.x + q[0]) * WK; o[1] = WB + q[1] * WK; o[2] = q[2]; o[3] = q[3];
+  }
+  function buildEmitters() {
+    var r = RT;
+    EMS.length = 2; emHead.t1 = r + CFG.pull; EMS[1].t1 = r + CFG.pull + .6;
+    /* вспышка замыкания */
+    EMS.push({ t0: r + T.close, t1: r + T.close + .04, rate: 900, life: [.5, 1.2], sp: [80, 340], spread: 0, size: [1.5, 3.8], seed: 21, mode: 'radial', gain: 1, rise: 20,
+      pos: function (tb, o) { ptAt(RIM, PL.a, o); } });
+    /* свет обводит молнию — две головы */
+    [1, -1].forEach(function (dir, j) {
+      EMS.push({ t0: r + T.bolt0, t1: r + T.ign, rate: 34, life: [.35, .8], sp: [10, 70], spread: 6.28, size: [1, 2.6], seed: 31 + j, mode: 'radial', gain: .9, rise: 10,
+        pos: function (tb, o) { ptAt(BOLT, dir * EZ.io2(prog(tb - r, T.bolt0, T.ign)) * BOLT.len / 2, o); } });
+    });
+    /* молния зажглась: взрыв искр */
+    EMS.push({ t0: r + T.ign, t1: r + T.ign + .05, rate: 900, life: [.55, 1.3], sp: [70, 300], spread: 0, size: [1.4, 3.6], seed: 41, mode: 'radial', gain: 1, rise: 30,
+      pos: function (tb, o) { o[0] = 256 + (rnd(tb * 977, 2) - .5) * 34; o[1] = 237 + (rnd(tb * 977, 3) - .5) * 80; o[2] = 0; o[3] = 0; } });
+    /* буквы: у каждой своё перо */
+    G.forEach(function (g, i) {
+      if (!g.st.length) return;   // пробел: перо по нему не идёт
+      EMS.push({ t0: r + T.word0 + g.t0, t1: r + T.word0 + g.t0 + g.dur, rate: 11, life: [.3, .7], sp: [8, 60], spread: 6.28, size: [.9, 2.2], seed: 51 + i, mode: 'radial', gain: .8, rise: 14,
+        pos: function (tb, o) { glyphTip(g, EZ.out2(prog(tb - r, T.word0 + g.t0, T.word0 + g.t0 + g.dur)), o); } });
+    });
+    /* пока логотип держится — редкие тёплые искорки поднимаются от молнии */
+    EMS.push({ t0: r + T.ign + .5, t1: r + T.exit0, rate: 7, life: [1.1, 2.1], sp: [4, 22], spread: 1.4, size: [.8, 1.8], seed: 61, mode: 'up', gain: .55, rise: 16,
+      pos: function (tb, o) { o[0] = 256 + (rnd(tb * 313, 4) - .5) * 40; o[1] = 262 + (rnd(tb * 313, 5) - .5) * 40; o[2] = 0; o[3] = 0; } });
+  }
+
+  function spr(img, x, y, r, a, sx, sy, rot) {      // спрайт-свечение в координатах экрана
+    if (a <= .002) return;
+    ctx.globalAlpha = a > 1 ? 1 : a;
+    if (sx === undefined && !rot) ctx.drawImage(img, x - r, y - r, 2 * r, 2 * r);
+    else { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.scale(sx || 1, sy || 1); ctx.drawImage(img, -r, -r, 2 * r, 2 * r); ctx.restore(); }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawParticles(t) {
+    var i, em, k, kmin, kmax, tb, age, life, ang, sp, disp, x, y, r, a, tw, tEnd, q = Q.spark;
+    for (i = 0; i < EMS.length; i++) {
+      em = EMS[i];
+      if (t < em.t0) continue;
+      tEnd = Math.min(t, em.t1);
+      kmin = Math.max(0, Math.ceil((t - em.life[1] - em.t0) * em.rate));
+      kmax = Math.floor((tEnd - em.t0) * em.rate);
+      for (k = kmin; k <= kmax; k++) {
+        if (q < 1 && rnd(k, em.seed + 13) > q) continue;
+        tb = em.t0 + k / em.rate; age = t - tb;
+        if (age < 0) continue;
+        life = lerp(em.life[0], em.life[1], rnd(k, em.seed + 1));
+        if (age > life) continue;
+        if (em.gate && rnd(k, em.seed + 9) > em.gate(tb)) continue;
+        em.pos(tb, POS);
+        w2s(POS[0], POS[1], SCR);
+        if (em.mode === 'back') ang = Math.atan2(-POS[3], -POS[2]) + (rnd(k, em.seed + 2) - .5) * em.spread;
+        else if (em.mode === 'up') ang = -Math.PI / 2 + (rnd(k, em.seed + 2) - .5) * em.spread;
+        else ang = rnd(k, em.seed + 2) * TAU;
+        sp = lerp(em.sp[0], em.sp[1], rnd(k, em.seed + 3)) * unit;
+        disp = (1 - Math.exp(-2.4 * age)) / 2.4;
+        x = SCR[0] + Math.cos(ang) * sp * disp;
+        y = SCR[1] + Math.sin(ang) * sp * disp - (em.rise || 0) * unit * age * age * .5;
+        tw = .6 + .4 * Math.sin(age * 38 + k * 1.7);
+        a = Math.pow(1 - age / life, 1.6) * tw * em.gain * PAL.k;
+        r = lerp(em.size[0], em.size[1], rnd(k, em.seed + 5)) * (1 - .45 * age / life) * (.75 + .25 * unit) * 2.4;
+        spr(em.soft ? SP.soft : SP.dot, x, y, r, a);
+      }
+    }
+  }
+
+  /* Пылинки: висят в пространстве и вспыхивают только там, где проходит свет. */
+  var MOTES = [];
+  (function () { for (var i = 0; i < 240; i++) MOTES.push({ x: -120 + rnd(i, 1) * 700, y: 20 + rnd(i, 2) * 440, r: .7 + rnd(i, 3) * 1.3, ph: rnd(i, 4) * TAU, sp: .25 + rnd(i, 5) * .55, dz: .6 + rnd(i, 6) * .9 }); })();
+  function drawMotes(t, vis) {
+    if (vis <= .01) return;
+    var i, m, wx, wy, dx, dy, d2, sg = 85 * unit, a, pfx = C.fx - 256, pfy = C.fy - 256;
+    for (i = 0; i < MOTES.length; i++) {
+      m = MOTES[i];
+      wx = m.x + 7 * Math.sin(t * .4 * m.sp + m.ph); wy = m.y + 6 * Math.cos(t * .33 * m.sp + m.ph * 1.3);
+      w2s(wx, wy, SCR);
+      SCR[0] -= pfx * C.S * (m.dz - 1) * .25; SCR[1] -= pfy * C.S * (m.dz - 1) * .25;      // параллакс: ближние пылинки смещаются быстрее
+      dx = SCR[0] - HS[0]; dy = SCR[1] - HS[1]; d2 = dx * dx + dy * dy;
+      if (d2 > sg * sg * 6) continue;
+      a = Math.exp(-d2 / (2 * sg * sg)) * vis * (.55 + .45 * Math.sin(t * 3 * m.sp + m.ph)) * .75 * PAL.k;
+      if (a < .03) continue;
+      spr(SP.dot, SCR[0], SCR[1], (1.1 + m.r) * 1.8 * (.7 + .3 * unit), a);
+    }
+  }
+
+  /* ======================= 8. РИСОВАНИЕ СЛОЁВ ======================= */
+  function birth(t) {              // искра «зажигается» (мигает) и разгорается
+    var b = EZ.sm(prog(t, .1, .55));
+    return b * (t < .9 ? .8 + .2 * Math.sin(t * 46 + 1) : 1);
+  }
+  function flick(tau) {             // неоновое зажигание: мигнуло, погасло, разгорелось
+    if (tau < 0) return 0;
+    if (tau > .44) return 1;
+    return [.15, 1, 0, .8, .08, 1, .45, 1, .7, 1][Math.min(9, Math.floor(tau / .044))];
+  }
+
+  /* Многоугольник участка рамки [d0,d1] по CEN (внешний край вперёд, внутренний назад) — без швов на углах. */
+  function bandPoly(d0, d1) {
+    var outer = [], inner = [], last = null, e, p;
+    pieces(CEN, d0, d1, function (xa, ya, xb, yb, da, db, i, uA, uB, el) {
+      e = EDG[i];
+      outer.push(uA < 1e-6 ? e.aO : [xa + e.nx * 7, ya + e.ny * 7]);
+      inner.push(uA < 1e-6 ? e.aI : [xa - e.nx * 7, ya - e.ny * 7]);
+      last = { e: e, xb: xb, yb: yb, end: uB > el - 1e-6 };
+    });
+    if (!last) { ctx.beginPath(); return; }
+    e = last.e;
+    outer.push(last.end ? e.bO : [last.xb + e.nx * 7, last.yb + e.ny * 7]);
+    inner.push(last.end ? e.bI : [last.xb - e.nx * 7, last.yb - e.ny * 7]);
+    ctx.beginPath(); ctx.moveTo(outer[0][0], outer[0][1]);
+    for (p = 1; p < outer.length; p++) ctx.lineTo(outer[p][0], outer[p][1]);
+    for (p = inner.length - 1; p >= 0; p--) ctx.lineTo(inner[p][0], inner[p][1]);
+    ctx.closePath();
+  }
+
+  /* Тёплое свечение металла позади кометы: рамка нагревается и остывает. Свет идёт от внешней кромки, поэтому
+   поперёк рамки яркость падает (рисуем несколькими полосами); впереди головы — короткий «нос»; цвет остывает
+   от белого через оранжевый к тёмно-красному. */
+  function drawBandGlow(hd, seg, mix, vis) {
+    var k = CEN.len / RIM.len, hc = hd * k, lead = 26, ac = PAL.ac, hot = PAL.hot, deep = PAL.deep, NS = 8, K = 6, j;
+    if (vis <= .01) return;
+    for (j = 0; j < NS; j++) {
+      (function (s0, s1) {
+        var wgt = Math.exp(-(s0 + s1) * .5 * 2.4);
+        pieces(CEN, hc - seg * k, hc + lead * k, function (xa, ya, xb, yb, da, db, i, uA, uB, el) {
+          var e = EDG[i], g = ctx.createLinearGradient(xa, ya, xb, yb), f, dl, q, p, c, ao, ai, bo, bi;
+          for (f = 0; f <= K; f++) {
+            dl = (hc - lerp(da, db, f / K)) / k;
+            q = seg > .001 ? clamp(dl / seg) : 1;
+            if (dl < 0) p = Math.exp(dl / 9);
+            else {
+              p = lerp(.72 * Math.exp(-dl / 34) + .28 * Math.pow(1 - q, 2.2), .35 + .65 * Math.exp(-dl / 70), mix * .6);
+              p *= EZ.sm((1 - q) / lerp(.3, .1, mix));                      // у начала хвоста гаснет в ноль — без шва
+            }
+            c = mixc(mixc(deep, ac, clamp(1.15 - q * .9)), hot, Math.exp(-Math.max(dl, 0) / 35) * .55);
+            g.addColorStop(f / K, rgba(c, .34 * p * wgt * vis * PAL.k));
+          }
+          ao = uA < 1e-6 ? e.aO : [xa + e.nx * 7, ya + e.ny * 7]; ai = uA < 1e-6 ? e.aI : [xa - e.nx * 7, ya - e.ny * 7];
+          bo = uB > el - 1e-6 ? e.bO : [xb + e.nx * 7, yb + e.ny * 7]; bi = uB > el - 1e-6 ? e.bI : [xb - e.nx * 7, yb - e.ny * 7];
+          ctx.fillStyle = g; ctx.beginPath();
+          ctx.moveTo(lerp(ao[0], ai[0], s0), lerp(ao[1], ai[1], s0)); ctx.lineTo(lerp(bo[0], bi[0], s0), lerp(bo[1], bi[1], s0));
+          ctx.lineTo(lerp(bo[0], bi[0], s1), lerp(bo[1], bi[1], s1)); ctx.lineTo(lerp(ao[0], ai[0], s1), lerp(ao[1], ai[1], s1));
+          ctx.closePath(); ctx.fill();
+        });
+      })(j / NS, (j + 1) / NS);
+    }
+  }
+
+  /* Отражение кромки: на внутренней грани рамки вспыхивает слабый отсвет — он отстаёт от кометы и даёт ощущение толщины. */
+  function drawInnerGlint(hd, seg, mix, vis) {
+    var a = vis * (1 - mix);
+    if (a <= .01) return;
+    var k = INNP.len / RIM.len, S = C.S, ac = PAL.ac, hot = PAL.hot, K = 6;
+    var lo = (hd - seg) * k, hi = (hd - 46) * k, len = 80 * k, d0 = Math.max(hi - len, lo);
+    if (hi <= lo + 1) return;                                       // света здесь ещё не было
+    pieces(INNP, d0, hi, function (xa, ya, xb, yb, da, db) {
+      var g = ctx.createLinearGradient(xa, ya, xb, yb), gw = ctx.createLinearGradient(xa, ya, xb, yb), f, d, u, b;
+      for (f = 0; f <= K; f++) {
+        d = lerp(da, db, f / K); u = (d - (hi - len)) / len;
+        b = Math.pow(Math.sin(Math.PI * clamp(u)), 1.6) * EZ.sm((d - lo) / (25 * k));
+        g.addColorStop(f / K, rgba(mixc(ac, hot, .45), .5 * b * a * PAL.k));
+        gw.addColorStop(f / K, rgba(ac, .16 * b * a * PAL.k));
+      }
+      ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb);
+      ctx.lineWidth = 9 / S; ctx.strokeStyle = gw; ctx.stroke(); ctx.lineWidth = 1.5 / S; ctx.strokeStyle = g; ctx.stroke();
+    });
+  }
+
+/* Сама комета: цветная линия и раскалённая сердцевина; к хвосту плавно гаснет (мягкое свечение вокруг — drawTrailGlow). */
+  function drawRimTrail(hd, seg, mix, vis) {
+    var S = C.S, hot = PAL.hot, ac = PAL.ac, K = 6;
+    var wCore = 1.8 / S, wMid = 4.8 / S;
+    pieces(RIM, hd - seg, hd, function (xa, ya, xb, yb, da, db) {
+      var gM = ctx.createLinearGradient(xa, ya, xb, yb), gC = ctx.createLinearGradient(xa, ya, xb, yb);
+      var f, dl, q, pc, pk, p;
+      for (f = 0; f <= K; f++) {
+        dl = hd - lerp(da, db, f / K); q = clamp(dl / seg);
+        pc = Math.pow(1 - q, 1.9); pk = .5 + .5 * Math.exp(-dl / 70); p = lerp(pc, pk, mix) * EZ.sm(clamp((seg - dl) / 25));
+        gM.addColorStop(f / K, rgba(mixc(ac, hot, Math.exp(-dl / 55) * .5), .9 * p * vis));
+        gC.addColorStop(f / K, rgba(hot, Math.exp(-dl / 24) * vis));
+      }
+      ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb);
+      ctx.lineWidth = wMid; ctx.strokeStyle = gM; ctx.stroke();
+      ctx.lineWidth = wCore; ctx.strokeStyle = gC; ctx.stroke();
+    });
+  }
+
+  /* Мягкое свечение вдоль кометы: цепочка круглых пятен света (без жёстких краёв и швов на углах). Рисуется в координатах экрана. */
+  function drawTrailGlow(hd, seg, mix, vis) {
+    if (vis <= .01 || seg < 1) return;
+    var S = C.S, step = Math.max(7 / S, seg / 420), n = Math.ceil(seg / step), i, d, dl, q, p, x, y, R = 26 * (.6 + .4 * unit), pad = R + 4;
+    screenTx();
+    for (i = 0; i < n; i++) {
+      d = hd - i * step; dl = hd - d; q = dl / seg;
+      p = lerp(Math.pow(1 - q, 1.9), .5 + .5 * Math.exp(-dl / 70), mix) * EZ.sm(clamp((seg - dl) / 25));
+      ptAt(RIM, d, TMP); w2s(TMP[0], TMP[1], SCR); x = SCR[0]; y = SCR[1];
+      if (x < -pad || y < -pad || x > W + pad || y > H + pad) continue;
+      spr(SP.soft, x, y, R, .075 * p * vis * PAL.k * Math.max(1, step * S / 7));      // реже пятна — ярче каждое
+    }
+    worldTx();
+  }
+
+  /* Раскалённый фронт волны, бегущей по рамке. dir = ±1 */
+  function drawFront(d, dir, vis) {
+    if (vis <= .01) return;
+    var len = 34, a = dir > 0 ? d - len : d, b = dir > 0 ? d : d + len, hot = PAL.hot, ac = PAL.ac;
+    pieces(CEN, a, b, function (xa, ya, xb, yb, da, db) {
+      var g = ctx.createLinearGradient(xa, ya, xb, yb), f;
+      for (f = 0; f <= 4; f++) {
+        var dd = lerp(da, db, f / 4), q = dir > 0 ? (dd - a) / len : (b - dd) / len;   // 0 — хвост, 1 — самый фронт
+        g.addColorStop(f / 4, rgba(mixc(ac, hot, q), q * q * .95 * vis));
+      }
+      ctx.lineCap = 'butt'; ctx.lineWidth = 10; ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(xa, ya); ctx.lineTo(xb, yb); ctx.stroke();
+    });
+  }
+
+  /* Линия света по замкнутой фигуре (молния, подставка): растёт от начала в обе стороны, у концов яркие головы. */
+  function lightLine(P, r, vis, widthPx) {
+    if (r <= 0 || vis <= .01) return;
+    var S = C.S, ac = PAL.ac, hot = PAL.hot, hl = 16, full = r >= P.len / 2 - .01;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); pathRange(P, -r, r); ctx.lineWidth = widthPx * 4.5 / S; ctx.strokeStyle = rgba(ac, .2 * vis * PAL.k); ctx.stroke();
+    ctx.beginPath(); pathRange(P, -r, r); ctx.lineWidth = widthPx * 1.5 / S; ctx.strokeStyle = rgba(ac, .85 * vis); ctx.stroke();
+    if (!full) {
+      [1, -1].forEach(function (dir) {
+        var a = dir * r, b = dir * Math.max(0, r - hl);
+        ctx.beginPath(); pathRange(P, Math.min(a, b), Math.max(a, b));
+        ctx.lineWidth = widthPx * 2 / S; ctx.strokeStyle = rgba(hot, .95 * vis); ctx.stroke();
+      });
+    }
+  }
+
+  /* ---- молния-искра от верхней кромки к молнии ---- */
+  function drawZap(rv) {
+    var tau = rv - T.zap;
+    if (tau < 0 || tau > .2) return;
+    var a = 1 - tau / .2, seed = Math.floor(rv * 60), n = 7, i, f, amp, pts = [], S = C.S;
+    for (i = 0; i <= n; i++) {
+      f = i / n; amp = Math.sin(f * Math.PI) * 9;
+      pts.push([lerp(256, 264, f) + (rnd(i, seed) - .5) * 2 * amp, lerp(152, 175, f) + (rnd(i, seed + 7) - .5) * amp * .6]);
+    }
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    [[7, PAL.ac, .35], [3, PAL.ac, .9], [1.6, PAL.hot, 1]].forEach(function (s) {
+      pathPoly(pts, false); ctx.lineWidth = s[0] / S * 1.2; ctx.strokeStyle = rgba(s[1], s[2] * a); ctx.stroke();
+    });
+  }
+
+  /* ---- название ---- */
+  function drawGlyphs(rv, pass) {
+    var gi, g, p, ln, si, st, cum, seg, c, wA, heat, tDone;
+    wA = 1;
+    if (wA <= .005) return;
+    for (gi = 0; gi < G.length; gi++) {
+      g = G[gi]; p = EZ.out2(prog(rv, T.word0 + g.t0, T.word0 + g.t0 + g.dur));
+      if (p <= 0) continue;
+      ln = p * g.len; c = g.accent ? PAL.ac : PAL.ink;
+      tDone = T.word0 + g.t0 + g.dur;
+      ctx.save();
+      ctx.translate(X0 + g.x * WK, WB); ctx.scale(WK, WK);
+      if (g.top !== undefined) { ctx.beginPath(); ctx.rect(-20, g.top, g.w + 40, -g.top); ctx.clip(); }
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter'; ctx.miterLimit = 8;
+      cum = 0;
+      for (si = 0; si < g.st.length; si++) {
+        st = g.st[si]; seg = clamp(ln - cum, 0, st.len);
+        if (seg <= 0) break;
+        if (pass === 0) {                                   /* сплошной цвет буквы */
+          ctx.globalAlpha = wA; ctx.lineWidth = SW; ctx.strokeStyle = css(c);
+          ctx.beginPath(); pathRange(st, 0, seg); ctx.stroke(); ctx.globalAlpha = 1;
+        } else {                                            /* свет поверх: мягкое сияние и раскалённый след пера */
+          heat = rv < tDone ? 0 : Math.exp(-(rv - tDone) / .26);
+          if (heat > .02) {                                 // буква дописана — остывает из белого в свой цвет
+            ctx.beginPath(); pathRange(st, 0, seg); ctx.lineWidth = SW * 1.1; ctx.strokeStyle = rgba(PAL.hot, .8 * heat * wA); ctx.stroke();
+          }
+          if (rv < tDone + .02) {                           // горячий кончик пера
+            [[36, 20, .22], [20, 8, .5], [8, 0, .95]].forEach(function (h) {
+              var s1 = Math.max(0, seg - h[0]), s2 = Math.max(0, seg - h[1]);
+              if (s2 - s1 > .01) { ctx.beginPath(); pathRange(st, s1, s2); ctx.lineWidth = SW * 1.05; ctx.strokeStyle = rgba(PAL.hot, h[2] * wA); ctx.stroke(); }
+            });
+          }
+        }
+        cum += st.len;
+      }
+      ctx.restore();
+    }
+  }
+  function drawPens(rv) {            // яркие точки на кончиках пера (в координатах экрана)
+    var gi, g, p, a;
+    for (gi = 0; gi < G.length; gi++) {
+      g = G[gi]; p = prog(rv, T.word0 + g.t0, T.word0 + g.t0 + g.dur);
+      if (p <= 0 || p >= 1 || !g.st.length) continue;
+      glyphTip(g, EZ.out2(p), POS); w2s(POS[0], POS[1], SCR);
+      a = Math.sin(Math.PI * clamp(p * 1.1)) * 1;
+      spr(SP.glow, SCR[0], SCR[1], 30 * unit, .7 * a);
+      spr(SP.dot, SCR[0], SCR[1], 8 * unit, a);
+    }
+  }
+
+  /* ---- тело значка: погасшие части ---- */
+  function drawBody() {
+    var S = C.S;
+    ctx.lineJoin = 'miter'; ctx.miterLimit = 6; ctx.lineCap = 'butt';
+    ctx.strokeStyle = css(PAL.slab); ctx.lineWidth = 14; pathPoly(CENV, true); ctx.stroke();
+    var tube = [11.5, 9, 6.5, 4, 1.8], ti;                                        // еле заметный блик по центру: рамка читается как объёмный профиль
+    ctx.strokeStyle = rgba(PAL.light ? [255, 255, 255] : PAL.ink, PAL.light ? .05 : .009);
+    for (ti = 0; ti < tube.length; ti++) { ctx.lineWidth = tube[ti]; pathPoly(CENV, true); ctx.stroke(); }
+    ctx.fillStyle = css(PAL.glass); pathPoly(INNV, true); ctx.fill();
+    ctx.fillStyle = css(PAL.dim); pathPoly(BOLTV, true); ctx.fill(); pathPoly(STANDV, true); ctx.fill();
+    ctx.lineWidth = 1 / S; ctx.strokeStyle = rgba(PAL.ink, PAL.light ? .16 : .075);       // кромки: форма читается даже в темноте
+    pathPoly(OUTV, true); ctx.stroke(); pathPoly(INNV, true); ctx.stroke();
+  }
+  /* ---- сплошные горящие части ---- */
+  function drawLit(rv) {
+    var f, cool, gr, w, Lc, uc;
+    if (rv >= T.close) {                                                // рамка: волна от точки замыкания в обе стороны
+      w = EZ.out2(prog(rv, T.close, T.fill)) * .5; Lc = CEN.len; uc = mod(PL.a, RIM.len) / RIM.len * Lc;
+      ctx.fillStyle = css(PAL.ac); ctx.strokeStyle = css(PAL.ac);
+      if (w >= .4999) { ctx.lineWidth = 14; ctx.lineJoin = 'miter'; ctx.miterLimit = 6; pathPoly(CENV, true); ctx.stroke(); }
+      else if (w > 0) { bandPoly(uc - w * Lc, uc + w * Lc); ctx.fill(); }
+    }
+    f = flick(rv - T.ign);                                              // молния: неоновое зажигание
+    if (f > 0) {
+      cool = Math.exp(-(rv - T.ign) / .5);
+      gr = ctx.createRadialGradient(256, 237, 0, 256, 237, 56);
+      gr.addColorStop(0, css(mixc(PAL.ac, PAL.hot, .85 * cool))); gr.addColorStop(1, css(PAL.ac));
+      ctx.globalAlpha = f; ctx.fillStyle = gr; pathPoly(BOLTV, true); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    f = flick((rv - T.stand1) * 1.6);                                   // подставка
+    if (f > 0) { ctx.globalAlpha = f; ctx.fillStyle = css(PAL.ac); pathPoly(STANDV, true); ctx.fill(); ctx.globalAlpha = 1; }
+  }
+  /* ---- свечение вокруг горящих частей (плавный блум, следует форме) ---- */
+  function drawNeon(rv) {
+    if (!BL) buildBlooms();
+    var k = PAL.k, a = EZ.sm(prog(rv, T.close + .1, T.fill + .3)), f, wp,
+        ex = 1,
+        wA = 1;
+    drawBloom(BL.frame, .8 * a * k * ex * (1 + .6 * kick(rv - T.ign)));
+    f = flick(rv - T.ign); drawBloom(BL.bolt, .95 * f * k * ex);
+    f = flick((rv - T.stand1) * 1.6); drawBloom(BL.stand, .85 * f * k);
+    G.forEach(function (gl, i) {
+      var p = prog(rv, T.word0 + gl.t0, T.word0 + gl.t0 + gl.dur), td = T.word0 + gl.t0 + gl.dur, heat = rv < td ? 1 : Math.exp(-(rv - td) / .3);
+      if (p > 0) drawBloom(BL.gl[i], (gl.accent ? .72 : .3) * EZ.sm(p) * (1 + .8 * heat) * wA * k);
+    });
+  }
+  /* ---- блик по готовому логотипу: наклонная полоса света проходит слева направо ---- */
+  function drawGlint(rv) {
+    var p = prog(rv, T.glint, T.glint + .85);
+    if (p <= 0 || p >= 1) return;
+    var cx = lerp(70, 442, EZ.io2(p)), cy = 290, th = 20 * RAD, hw = 44, a = Math.sin(Math.PI * p) * .9;
+    var ux = Math.cos(th), uy = Math.sin(th);                         // ось градиента (поперёк полосы)
+    function grad(ox, oy, sc) {                                       // ox,oy — смещение системы координат; sc — её масштаб
+      var g = ctx.createLinearGradient((cx - ux * hw - ox) / sc, (cy - uy * hw - oy) / sc, (cx + ux * hw - ox) / sc, (cy + uy * hw - oy) / sc);
+      g.addColorStop(0, rgba(PAL.hot, 0)); g.addColorStop(.5, rgba(PAL.hot, a)); g.addColorStop(1, rgba(PAL.hot, 0));
+      return g;
+    }
+    ctx.lineJoin = 'miter'; ctx.miterLimit = 6; ctx.lineCap = 'butt';
+    var g0 = grad(0, 0, 1);
+    ctx.strokeStyle = g0; ctx.fillStyle = g0;
+    ctx.lineWidth = 14; pathPoly(CENV, true); ctx.stroke();
+    pathPoly(BOLTV, true); ctx.fill(); pathPoly(STANDV, true); ctx.fill();
+    G.forEach(function (gl) {
+      ctx.save(); ctx.translate(X0 + gl.x * WK, WB); ctx.scale(WK, WK);
+      if (gl.top !== undefined) { ctx.beginPath(); ctx.rect(-20, gl.top, gl.w + 40, -gl.top); ctx.clip(); }
+      ctx.lineWidth = SW; ctx.miterLimit = 8; ctx.strokeStyle = grad(X0 + gl.x * WK, WB, WK);
+      gl.st.forEach(function (st) { ctx.beginPath(); pathRange(st, 0, st.len); ctx.stroke(); });
+      ctx.restore();
+    });
+  }
+
+  /* ---- кольцо-ударная волна (мягкое) ---- */
+  function ring(wx, wy, r0, r1, p, a) {
+    if (p <= 0 || p >= 1) return;
+    w2s(wx, wy, SCR);
+    spr(SP.ring, SCR[0], SCR[1], lerp(r0, r1, EZ.out3(p)) * C.S, a * Math.pow(1 - p, 1.4));
+  }
+
+  /* ======================= 9. СБОРКА КАДРА ======================= */
+  function draw(t) {
+    var rv, x, hd, seg, mix, hh, vis, add, tv, ex, p, a, kg, w;
+    if (!SP) buildSprites();
+    if (!BACK) buildBack();
+    if (!VIG) buildVig();
+    rv = RT === null ? -1 : t - RT;
+    x = rv < 0 ? -1 : prog(rv, 0, CFG.pull);
+    if (rv < 0) { hd = waitDist(t); seg = Math.min(CFG.tail * RIM.len, hd); mix = 0; }
+    else { hh = hermite(x, PL.m); hd = PL.d0 + PL.D * hh; seg = PL.tail0 + PL.D * hh; mix = EZ.io3(x); }
+    camera(t, rv);
+    ptAt(RIM, hd, HP); w2s(HP[0], HP[1], HS);
+    vis = rv < 0 ? birth(t) : 1;                                         // видимость кометы
+    tv = rv < 0 ? vis : 1 - EZ.sm(prog(rv, T.close, T.fill + .2));       // след гаснет, когда его заменила волна
+    add = PAL.light ? 'source-over' : 'screen';
+    kg = rv < 0 ? 0 : kick(rv - T.ign);
+
+    /* --- фон --- */
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(BACK, 0, 0, W, H);
+
+    /* --- мягкий свет за готовым логотипом (под ним) --- */
+    if (rv >= T.close) {
+      ex = 1;
+      a = EZ.sm(prog(rv, T.close + .1, T.fill + .7)) * (1 + .07 * Math.sin(t * 1.7) + .6 * kg);
+      ctx.globalCompositeOperation = add;
+      w2s(256, 255, SCR); spr(SP.soft, SCR[0], SCR[1], 270 * C.S * ex, .32 * a);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    /* --- мир --- */
+    worldTx();
+    drawBody();
+
+    /* 1) свет ПОД цветом: нагрев металла, мягкое свечение форм, свет экрана — цвет значка при этом остаётся чистым */
+    ctx.globalCompositeOperation = add;
+    if (tv > .01) { drawBandGlow(hd, seg, mix, tv); drawTrailGlow(hd, seg, mix, tv); }
+    if (rv >= 0) {
+      drawNeon(rv);
+      a = EZ.sm(prog(rv, T.screen, T.screen + .8)) * (1 + .5 * kg);        // экран светится изнутри (только на стекле)
+      if (a > .005) {
+        ctx.save(); pathPoly(INNV, true); ctx.clip();
+        ctx.globalAlpha = Math.min(1, .62 * a * PAL.k); ctx.drawImage(SP.soft, 106, 87, 300, 300);
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    /* 2) сплошной цвет: волна по рамке, молния, подставка, буквы */
+    if (rv >= 0) { drawLit(rv); drawGlyphs(rv, 0); }
+
+    /* 3) свет НАД цветом: комета, фронты волны, развёртка экрана, искра, обводка, перо, блик */
+    ctx.globalCompositeOperation = add;
+    if (tv > .01) { drawRimTrail(hd, seg, mix, tv); drawInnerGlint(hd, seg, mix, tv); }
+    if (rv >= 0) {
+      if (rv >= T.close) {                                               // волна по рамке: раскалённые фронты
+        w = EZ.out2(prog(rv, T.close, T.fill)) * .5;
+        if (w > 0 && w < .4999) {
+          var Lc = CEN.len, uc = mod(PL.a, RIM.len) / RIM.len * Lc, fv = (1 - EZ.sm(prog(w, .4, .5))) * EZ.sm(prog(w, .004, .05));
+          drawFront(uc + w * Lc, 1, fv); drawFront(uc - w * Lc, -1, fv);
+        }
+      }
+      /* экран включается: линия развёртки проходит по стеклу сверху вниз */
+      p = prog(rv, T.screen + .05, T.screen + .55);
+      if (p > 0 && p < 1) {
+        ctx.save(); pathPoly(INNV, true); ctx.clip();
+        var yy = lerp(158, 314, EZ.io2(p)), gg = ctx.createLinearGradient(0, yy - 26, 0, yy + 2);
+        gg.addColorStop(0, rgba(PAL.ac, 0)); gg.addColorStop(.85, rgba(PAL.ac, .16 * PAL.k)); gg.addColorStop(1, rgba(PAL.hot, .7 * PAL.k));
+        ctx.fillStyle = gg; ctx.fillRect(120, yy - 26, 280, 28);
+        ctx.restore();
+      }
+      drawZap(rv);
+      /* свет обводит молнию и подставку */
+      p = prog(rv, T.bolt0, T.ign);
+      if (p > 0) lightLine(BOLT, EZ.io2(p) * BOLT.len / 2, 1 - EZ.sm(prog(rv, T.ign, T.ign + .3)), 1.5);
+      p = prog(rv, T.stand0, T.stand1);
+      if (p > 0) lightLine(STAND, EZ.io2(p) * STAND.len / 2, 1 - EZ.sm(prog(rv, T.stand1, T.stand1 + .3)), 1.2);
+      drawGlyphs(rv, 1);
+      drawGlint(rv);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    /* --- экран: свет головы, искры, пыль --- */
+    screenTx();
+    ctx.globalCompositeOperation = add;
+    if (rv < 0 || x < 1.001) {
+      var hv = (rv < 0 ? vis : 1 - EZ.sm(prog(x, .88, 1))) * (1 + .06 * Math.sin(t * 7.3) + (rv >= 0 ? .5 * Math.sin(Math.PI * prog(rv, 0, .3)) : 0)), rot = Math.atan2(HP[3], HP[2]) + C.roll;
+      if (hv > .01) {
+        spr(SP.glow, HS[0], HS[1], 280 * unit, .46 * hv, 1.6, .85, rot);             // большая лужа света вдоль движения
+        spr(SP.glow, HS[0], HS[1], 80 * unit, .9 * hv);
+        spr(SP.glow, HS[0], HS[1], 300 * unit, .38 * hv, 1, .045, 0);                // анаморфная полоса
+        spr(SP.dot, HS[0], HS[1], 12 * unit, hv);
+      }
+    }
+    if (rv >= 0) {
+      if (rv >= T.close) {                                                           // вспышка и волна в точке замыкания
+        ptAt(RIM, PL.a, TMP); w2s(TMP[0], TMP[1], SCR);
+        a = Math.exp(-(rv - T.close) / .13);
+        spr(SP.glow, SCR[0], SCR[1], 150 * unit, .9 * a);
+        ring(TMP[0], TMP[1], 4, 95, prog(rv, T.close, T.close + .6), .9);
+      }
+      if (rv >= T.zap) { w2s(264, 175, SCR); spr(SP.glow, SCR[0], SCR[1], 50 * unit, .8 * Math.exp(-(rv - T.zap) / .12)); }
+      if (rv >= T.ign) {                                                             // удар зажигания
+        w2s(256, 237, SCR); a = flick(rv - T.ign) * Math.exp(-(rv - T.ign) / .3);
+        spr(SP.soft, SCR[0], SCR[1], 260 * C.S, a); spr(SP.glow, SCR[0], SCR[1], 70 * C.S, .5 * a);
+        ring(256, 237, 14, 175, prog(rv, T.ign, T.ign + .7), 1);
+        ring(256, 237, 8, 260, prog(rv, T.ign + .06, T.ign + 1), .38);
+      }
+      drawPens(rv);
+    }
+    drawParticles(t);
+    drawMotes(t, rv < 0 ? vis : (rv < T.close ? 1 : 1 - EZ.sm(prog(rv, T.close, T.fill))));
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+
+    /* --- вход: плавно проявляемся из темноты --- */
+    if (rv < 0 && t < .45) { ctx.fillStyle = rgba(PAL.base, 1 - EZ.sm(prog(t, 0, .45))); ctx.fillRect(0, 0, W, H); }
+
+    /* --- уход: кадр не меняется, растворяет его программа (см. index.html, сообщение liveassist-splash-leave) --- */
+
+    /* --- кадр: виньетка и зерно --- */
+    ctx.drawImage(VIG, 0, 0, W, H);
+    if (Q.grain && NOISE) {
+      if (!NOISEPAT) NOISEPAT = ctx.createPattern(NOISE, 'repeat');
+      var f = Math.floor(t * 24), ox = Math.floor(rnd(f, 3) * 128), oy = Math.floor(rnd(f, 5) * 128);
+      ctx.setTransform(1, 0, 0, 1, -ox, -oy);
+      ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = PAL.light ? .08 : .11;
+      ctx.fillStyle = NOISEPAT; ctx.fillRect(ox, oy, cv.width, cv.height);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  /* ======================= 10. ЖИЗНЕННЫЙ ЦИКЛ ======================= */
+  function finish() {
+    if (DONE) return; DONE = true;
+    try { window.parent.postMessage('liveassist-splash-done', '*'); } catch (e) { /* окна-родителя нет */ }
+  }
+  var LEFT = false, STAGE = document.getElementById('stage');
+  function leave() {
+    if (LEFT) return; LEFT = true;
+    try { window.parent.postMessage({ type: 'liveassist-splash-leave', ms: Math.round(CFG.out * 1000) }, '*'); } catch (e) { /* окна-родителя нет */ }
+  }
+  function render(t) {
+    LAST = t;
+    if (READY && RT === null && t >= CFG.minLoop) setReveal(t);
+    draw(t);
+    if (RT !== null && t - RT >= T.exit0) {
+      leave();
+      /* при просмотре отдельным файлом (без программы) растворяем сами */
+      if (window.parent === window) STAGE.style.opacity = 1 - EZ.sm(prog(t - RT, T.exit0, T.end));
+    }
+    if (RT !== null && t - RT >= T.end) finish();
+  }
+
+  /* для проверок: laSeek(t) рисует кадр на момент t, laReady() сообщает «программа готова» */
+  window.laSeek = render;
+  window.laReady = function () { READY = true; };
+  window.laTimeline = T;
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'liveassist-theme' && d.vars) applyTheme(d.vars);
+    else if (d.type === 'liveassist-ready') READY = true;
+  });
+  window.addEventListener('resize', resize);
+
+  setPalette(); readParentTheme(); resize();
+
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    /* без движения: показываем готовый логотип и сразу отдаём окно программе, как только она загрузится */
+    STATIC = true; leave(); setReveal(0); LAST = T.wordEnd + .02; draw(LAST);
+    var waitReady = function () { setTimeout(finish, 350); };
+    if (READY) waitReady();
+    window.addEventListener('message', function (e) { if (e.data && e.data.type === 'liveassist-ready') waitReady(); });
+    return;
+  }
+
+  /* просмотр заставки отдельно (не внутри программы): через 2.2 с имитируем «готово» */
+  if (window.parent === window && !/[?&]hold\b/.test(location.search)) setTimeout(function () { READY = true; }, 2200);
+
+  var t0 = null, frames = 0, tPrev = 0, slow = 0, tDraw = -99;
+  function frame(now) {
+    if (DONE) return;
+    if (now - tDraw < 9.5) { requestAnimationFrame(frame); return; }   // монитор 120–240 Гц: рисуем через кадр, глаз разницы не видит
+    tDraw = now;
+    if (t0 === null) t0 = now;
+    var t = Math.max(0, (now - t0) / 1000);
+    /* слабый компьютер: если кадры стабильно дольше ~38 мс, упрощаем (зерно, искры, разрешение) */
+    if (frames > 6 && frames < 90) {
+      slow += (now - tPrev) > 38 ? 1 : 0;
+      if (slow === 12) { Q.grain = false; Q.spark = .5; Q.dpr = 1; resize(); }
+    }
+    tPrev = now; frames++;
+    render(t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

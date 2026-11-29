@@ -1,0 +1,33 @@
+/* Liveassist animated intro — isolated from the app and OBS overlay. */
+.splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;align-content:center;gap:0;overflow:hidden;background:#08070d;color:#f7f4fb;opacity:1;visibility:visible;transition:opacity .72s cubic-bezier(.2,.75,.2,1),visibility .72s;isolation:isolate}
+.splash::before,.splash::after{content:"";position:absolute;inset:-35%;pointer-events:none;z-index:-1}
+.splash::before{background:radial-gradient(ellipse at 50% 45%,rgba(255,122,26,.13),transparent 27%),radial-gradient(ellipse at 54% 56%,rgba(139,92,246,.12),transparent 38%);animation:splash-aurora 7s ease-in-out infinite alternate}
+.splash::after{inset:0;background:linear-gradient(110deg,transparent 0 39%,rgba(255,255,255,.025) 48%,transparent 57%);transform:translateX(-100%);animation:splash-sheen 3.2s .25s ease-in-out infinite}
+.splash.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.splash-noise{position:absolute;inset:0;opacity:.17;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.28) .55px,transparent .7px);background-size:5px 5px;mask-image:radial-gradient(ellipse at center,#000,transparent 78%)}
+.splash-stage{width:220px;height:220px;position:relative;display:grid;place-items:center;animation:splash-arrive 1.1s cubic-bezier(.16,1,.3,1) both}
+.splash-core{width:112px;height:112px;display:grid;place-items:center;position:relative;z-index:2;border:1px solid rgba(255,255,255,.13);background:linear-gradient(145deg,rgba(255,255,255,.07),rgba(255,255,255,.012));box-shadow:0 0 70px rgba(255,122,26,.09),inset 0 0 28px rgba(255,255,255,.025);transform:rotate(-8deg);animation:splash-core-float 4.5s ease-in-out infinite}
+.splash-mark{width:88px;height:88px;overflow:visible;transform:rotate(8deg)}
+.mark-path{fill:none;stroke:url(#liveassist-gradient);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:190;stroke-dashoffset:190;animation:mark-draw 1.15s .25s cubic-bezier(.5,0,.2,1) forwards}
+.mark-second{stroke-dasharray:90;stroke-dashoffset:90;animation-delay:.55s}
+.mark-dot{fill:#f7f4fb;opacity:0;animation:dot-pop .35s 1.25s cubic-bezier(.16,1,.3,1) forwards}
+.splash-orbit{position:absolute;border:1px solid rgba(255,255,255,.1);border-radius:50%;inset:13px;transform:rotate(-24deg);animation:orbit-spin 12s linear infinite}
+.splash-orbit::before{content:"";position:absolute;width:6px;height:6px;border-radius:50%;top:14%;left:13%;background:#ff8b37;box-shadow:0 0 16px #ff7a1a}
+.orbit-b{inset:2px;border-color:rgba(167,139,250,.16);transform:rotate(55deg);animation-duration:17s;animation-direction:reverse}
+.orbit-b::before{top:auto;left:auto;bottom:9%;right:19%;width:4px;height:4px;background:#b7a1ff;box-shadow:0 0 14px #a78bfa}
+.orbit-c{inset:30px;border-style:dashed;border-color:rgba(255,255,255,.08);animation-duration:25s}
+.orbit-c::before{width:3px;height:3px;top:50%;left:-2px;background:#fff;box-shadow:0 0 10px #fff}
+.splash-spark{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:0;box-shadow:0 0 12px 2px rgba(255,255,255,.45);animation:spark-blink 2.8s ease-in-out infinite}
+.spark-a{top:22px;left:74px;animation-delay:.6s}.spark-b{right:31px;top:77px;animation-delay:1.1s}.spark-c{bottom:26px;left:54px;animation-delay:1.7s}.spark-d{left:24px;top:124px;animation-delay:2.1s}
+.splash-wordmark{display:flex;gap:9px;margin-top:18px;font-size:19px;font-weight:750;letter-spacing:.26em;line-height:1.3;opacity:0;transform:translateY(9px);animation:wordmark-in .8s .65s cubic-bezier(.16,1,.3,1) forwards}
+.splash-wordmark span:first-child{color:#f7f4fb}.splash-wordmark span:last-child{background:linear-gradient(100deg,#ff8b37,#c0a7ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+.splash-underlines{display:flex;gap:4px;margin-top:17px;opacity:0;animation:wordmark-in .6s 1s ease forwards}
+.splash-underlines i{display:block;width:4px;height:2px;background:#ff8b37;animation:underline-pulse 1.2s ease-in-out infinite}
+.splash-underlines i:nth-child(2){animation-delay:.12s}.splash-underlines i:nth-child(3){animation-delay:.24s;background:#d28a9e}.splash-underlines i:nth-child(4){animation-delay:.36s;background:#b59aff}.splash-underlines i:nth-child(5){animation-delay:.48s;background:#a78bfa}
+@keyframes splash-arrive{from{opacity:0;transform:scale(.78) rotate(-8deg);filter:blur(8px)}to{opacity:1;transform:scale(1) rotate(0);filter:blur(0)}}
+@keyframes mark-draw{to{stroke-dashoffset:0}}@keyframes dot-pop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+@keyframes orbit-spin{to{transform:rotate(336deg)}}@keyframes splash-core-float{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(-5px) rotate(-5deg)}}
+@keyframes splash-aurora{from{transform:translate3d(-2%,1%,0) scale(.95)}to{transform:translate3d(2%,-1%,0) scale(1.08)}}
+@keyframes splash-sheen{0%,18%{transform:translateX(-100%)}60%,100%{transform:translateX(100%)}}
+@keyframes wordmark-in{to{opacity:1;transform:translateY(0)}}@keyframes spark-blink{0%,100%{opacity:0;transform:scale(.4)}45%{opacity:.9;transform:scale(1.2)}}@keyframes underline-pulse{0%,100%{transform:scaleY(.6);opacity:.45}50%{transform:scaleY(2);opacity:1}}
+@media(prefers-reduced-motion:reduce){.splash *,.splash::before,.splash::after{animation-duration:.01ms!important;animation-iteration-count:1!important}.splash{transition:none}}

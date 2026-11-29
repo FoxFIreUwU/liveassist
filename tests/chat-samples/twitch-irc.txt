@@ -1,0 +1,32 @@
+# Образцы строк чата Twitch (IRC). Формат: «ожидание|строка». Ожидание: message, event, system, room, notice, ignore.
+# Файл читают тесты Rust (chat/twitch.rs, sample_file_*) — строка должна разбираться так, как написано слева.
+# Добавляя новый вид сообщения, сначала добавьте сюда образец, потом правьте разбор.
+message|@badge-info=subscriber/8;badges=broadcaster/1,subscriber/6;color=#FF4500;display-name=Fox\sFan;emotes=25:0-4;id=s-plain;tmi-sent-ts=1700000000123;user-id=42 :foxfan!foxfan@foxfan.tmi.twitch.tv PRIVMSG #channel :Kappa привет
+message|@display-name=Fox;id=s-action;tmi-sent-ts=1700000000124;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :\u0001ACTION машет рукой\u0001
+message|@display-name=Fox;id=s-reply;reply-parent-msg-id=p1;reply-parent-display-name=Anna;reply-parent-msg-body=как\sдела;tmi-sent-ts=1700000000125;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :@Anna отлично
+message|@bits=100;display-name=Fox;id=s-bits;tmi-sent-ts=1700000000126;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :Cheer100 держи
+message|@display-name=Fox;first-msg=1;id=s-first;tmi-sent-ts=1700000000127;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :всем привет, я тут впервые
+message|@display-name=Fox;id=s-hl;msg-id=highlighted-message;tmi-sent-ts=1700000000128;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :сообщение за баллы
+message|@display-name=Fox;emotes=25:0-4;id=s-giant;msg-id=gigantified-emote-message;tmi-sent-ts=1700000000129;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :Kappa
+message|@display-name=Fox;gifs=0-7|gifid1|https://media0.giphy.com/media/abc/giphy.gif;id=s-gif;tmi-sent-ts=1700000000130;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :cool gif ok
+message|@display-name=Fox;id=s-link;tmi-sent-ts=1700000000131;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :смотри https://example.com/page и пиши @Anna
+message|@display-name=Fox;id=s-markup;tmi-sent-ts=1700000000132;user-id=42 :fox!fox@fox.tmi.twitch.tv PRIVMSG #channel :<img src=x onerror=alert(1)>
+event|@badges=subscriber/0;color=#FF4500;display-name=Fox;emotes=;id=e-sub;login=fox;msg-id=sub;msg-param-cumulative-months=1;msg-param-sub-plan=1000;room-id=1;tmi-sent-ts=1700000000200;user-id=42 :tmi.twitch.tv USERNOTICE #channel
+event|@badges=subscriber/12;display-name=Fox;emotes=25:8-12;id=e-resub;login=fox;msg-id=resub;msg-param-cumulative-months=12;msg-param-should-share-streak=1;msg-param-streak-months=6;msg-param-sub-plan=2000;room-id=1;tmi-sent-ts=1700000000201;user-id=42 :tmi.twitch.tv USERNOTICE #channel :Спасибо Kappa
+event|@display-name=Gifter;id=e-gift;login=gifter;msg-id=subgift;msg-param-months=1;msg-param-recipient-display-name=Lucky;msg-param-sub-plan=1000;room-id=1;tmi-sent-ts=1700000000202;user-id=43 :tmi.twitch.tv USERNOTICE #channel
+event|@display-name=Gifter;id=e-mass;login=gifter;msg-id=submysterygift;msg-param-mass-gift-count=5;msg-param-sub-plan=1000;room-id=1;tmi-sent-ts=1700000000203;user-id=43 :tmi.twitch.tv USERNOTICE #channel
+ignore|@display-name=Gifter;id=e-mass-one;login=gifter;msg-id=subgift;msg-param-community-gift-id=777;msg-param-recipient-display-name=Lucky;msg-param-sub-plan=1000;room-id=1;tmi-sent-ts=1700000000204;user-id=43 :tmi.twitch.tv USERNOTICE #channel
+event|@display-name=;id=e-raid;login=raider;msg-id=raid;msg-param-displayName=Raider;msg-param-login=raider;msg-param-viewerCount=42;room-id=1;tmi-sent-ts=1700000000205;user-id=44 :tmi.twitch.tv USERNOTICE #channel
+event|@display-name=Mod;id=e-ann;msg-id=announcement;msg-param-color=BLUE;room-id=1;tmi-sent-ts=1700000000206;user-id=45 :tmi.twitch.tv USERNOTICE #channel :Стрим через 5 минут
+event|@display-name=Newbie;id=e-ritual;login=newbie;msg-id=ritual;msg-param-ritual-name=new_chatter;room-id=1;tmi-sent-ts=1700000000207;user-id=46 :tmi.twitch.tv USERNOTICE #channel :Привет!
+event|@display-name=Fox;id=e-bits;login=fox;msg-id=bitsbadgetier;msg-param-threshold=1000;room-id=1;tmi-sent-ts=1700000000208;user-id=42 :tmi.twitch.tv USERNOTICE #channel
+event|@display-name=Fox;id=e-unknown;login=fox;msg-id=somethingnew;room-id=1;system-msg=Fox\sdid\ssomething\snew;tmi-sent-ts=1700000000209;user-id=42 :tmi.twitch.tv USERNOTICE #channel
+room|@emote-only=0;followers-only=-1;r9k=0;room-id=71092938;slow=0;subs-only=0 :tmi.twitch.tv ROOMSTATE #channel
+room|@emote-only=1;room-id=71092938 :tmi.twitch.tv ROOMSTATE #channel
+room|@room-id=71092938;slow=30 :tmi.twitch.tv ROOMSTATE #channel
+system|@msg-id=msg_channel_suspended :tmi.twitch.tv NOTICE #channel :This channel does not exist or has been suspended.
+ignore|@msg-id=slow_on :tmi.twitch.tv NOTICE #channel :This room is now in slow mode.
+notice|:tmi.twitch.tv NOTICE * :Login unsuccessful
+system|@ban-duration=600;tmi-sent-ts=1700000000300 :tmi.twitch.tv CLEARCHAT #channel :badguy
+system|@login=spammer;target-msg-id=abc-1;tmi-sent-ts=1700000000301 :tmi.twitch.tv CLEARMSG #channel :text
+ignore|:tmi.twitch.tv 001 justinfan1 :Welcome, GLHF!

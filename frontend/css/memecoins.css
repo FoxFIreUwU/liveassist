@@ -1,0 +1,195 @@
+/* memecoins.css — вкладка «Мемкоины». Только токены из app.css (цвета, var(--r-sm/--r-md), var(--m-*)): «Строгий» и «Мягкий» отличаются лишь углами.
+   Бирюзовый — цвет MemeAlerts (как плашка «M» в «Подключениях»); оранжевый акцент остаётся за главным действием. */
+#memecoins{--mc:#0f9d8a;--mc-rgb:15,157,138;--mc-hi:#3ccfb8;--warn-rgb:229,185,74}
+
+/* ——— строка состояния: одно предложение + одно действие ——— */
+.mc-state{display:flex;align-items:center;gap:12px;padding:11px 14px;margin-bottom:14px;border:1px solid var(--line);border-left:3px solid var(--mu);background:var(--panel);border-radius:var(--r-md)}
+.mc-state .dot{margin:0;flex:none}
+.mc-st{flex:1;min-width:0}
+.mc-st p{margin:0}
+.mc-note{margin-top:2px!important;font-size:12px;color:var(--mu)}
+.mc-fix{display:flex;gap:8px;flex:none}
+.mc-state[data-s="ok"]{border-left-color:var(--ok);background:linear-gradient(90deg,rgba(var(--ok-rgb),.07),var(--panel) 60%)}
+.mc-state[data-s="warn"]{border-left-color:var(--warn);background:linear-gradient(90deg,rgba(var(--warn-rgb),.09),var(--panel) 60%)}
+.mc-state[data-s="warn"] .dot{background:var(--warn)}
+.mc-state[data-s="err"]{border-left-color:var(--err);background:linear-gradient(90deg,rgba(var(--bad-rgb),.1),var(--panel) 60%)}
+
+/* ——— переключатель способа ——— */
+.mc-tabs{margin-bottom:14px;width:max-content;max-width:100%}
+.mc-tabs button{padding:7px 18px}
+.mc-cnt{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;font-size:11px;line-height:18px;text-align:center;color:var(--on-ac);background:var(--ac-fill,var(--ac));border-radius:var(--r-full)}
+.mc-pane[hidden]{display:none}
+.mc-lead{font-size:14px;color:var(--tx);margin-bottom:14px;max-width:70ch}
+
+/* ——— схема «выкуп → ник → мемкоины»: это настоящая последовательность ——— */
+.mc-flow{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-bottom:12px;counter-reset:mc}
+.mc-flow li{position:relative;display:flex;flex-direction:column;gap:2px;padding:10px 14px 10px 44px;border:1px solid var(--line);margin-left:-1px;counter-increment:mc;background:rgba(var(--ov-rgb),.02)}
+.mc-flow li:first-child{margin-left:0;border-radius:var(--r-md) 0 0 var(--r-md)}
+.mc-flow li:last-child{border-radius:0 var(--r-md) var(--r-md) 0}
+.mc-flow li::before{content:counter(mc);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--mc-hi);border:1px solid rgba(var(--mc-rgb),.6);background:rgba(var(--mc-rgb),.14);border-radius:var(--r-full)}
+.mc-flow li:last-child::before{color:#fff;background:var(--mc);border-color:var(--mc)}
+.mc-flow b{font-weight:600}
+.mc-flow span{font-size:12px;color:var(--mu)}
+
+.mc-more{margin-bottom:16px;font-size:13px}
+.mc-more>summary{cursor:pointer;color:var(--mu);width:max-content;list-style:none;display:flex;align-items:center;gap:6px;border-radius:var(--r-sm)}
+.mc-more>summary::-webkit-details-marker{display:none}
+.mc-more>summary::before{content:'›';display:inline-block;width:10px;transition:transform var(--m-fast) var(--m-ease)}
+.mc-more[open]>summary::before{transform:rotate(90deg)}
+.mc-more>summary:hover{color:var(--tx)}
+.mc-more>summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.mc-more p{margin:8px 0 0;max-width:80ch;color:var(--mu)}
+
+.mc-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid var(--line);margin-bottom:4px}
+.mc-bar h2{margin:0}
+
+/* ——— группы наград ——— */
+.mc-grp{margin-top:12px}
+.mc-gh{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.mc-gh h3{font-size:13px;font-weight:600}
+.mc-gh span{font-size:12px;color:var(--mu)}
+.mc-gnote{font-size:12px;color:var(--mu);margin:2px 0 4px;max-width:80ch}
+.mc-empty{padding:14px;border:1px dashed var(--line2);border-radius:var(--r-md);color:var(--mu);font-size:13px}
+
+.mc-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 12px;margin:0 -12px;border-bottom:1px solid var(--line);border-radius:var(--r-sm)}
+.mc-grp .mc-row:last-child{border-bottom:0}
+.mc-row:hover{background:rgba(var(--ov-rgb),.025)}
+.mc-nm{min-width:0;display:flex;flex-direction:column;gap:2px}
+.mc-nm b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-meta{font-size:12px;color:var(--mu);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.mc-meta .tag{padding:0 7px;color:var(--mc-hi);border-color:rgba(var(--mc-rgb),.55);background:rgba(var(--mc-rgb),.1)}
+.mc-ctl{display:flex;align-items:center;gap:8px;flex:none}
+.mc-row.gone{background:rgba(var(--warn-rgb),.05)}
+.mc-row.gone .mc-nm b{color:var(--warn)}
+.mc-row.locked{padding-top:7px;padding-bottom:7px}
+.mc-row.locked .mc-nm b{font-weight:500;color:var(--mu)}
+.mc-lock{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.mc-lock>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;border-radius:var(--r-sm)}
+.mc-lock>summary::-webkit-details-marker{display:none}
+.mc-lock>summary::before{content:'›';width:10px;color:var(--mu);transition:transform var(--m-fast) var(--m-ease)}
+.mc-lock[open]>summary::before{transform:rotate(90deg)}
+.mc-lock>summary span{font-weight:400;color:var(--mu)}
+.mc-lock>summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+
+/* ——— поле «сколько мемкоинов»: монета слева, слово справа склоняется по числу ——— */
+.mc-amt{display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;height:34px;border:1px solid var(--line2);background:var(--bg);border-radius:var(--r-sm);transition:border-color var(--m-fast)}
+.mc-amt:focus-within{border-color:var(--ac)}
+.mc-amt input{width:78px;border:0;background:none;padding:0;color:var(--tx);font:inherit;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;outline:0;-moz-appearance:textfield}
+.mc-amt input::-webkit-outer-spin-button,.mc-amt input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.mc-amt input::placeholder{font-weight:400;color:var(--mu);text-transform:none;font-size:13px}
+.mc-amt small{font-size:12px;color:var(--mu);min-width:56px}
+.mc-coin{flex:none;width:22px;height:22px;display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1;color:#fff;background:var(--mc);border-radius:50%;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.mc-ctl button.pri{box-shadow:0 0 0 3px rgba(var(--ac-rgb),.14)}
+
+/* ——— ручная выдача: список слева, панель «Выдача» справа ——— */
+.mc-gmsg{margin-bottom:12px;font-size:13px}
+.mc-work{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.mc-viewers{min-width:0}
+#mcGCtl{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.mc-tool{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mc-tool input[type=text]{flex:1 1 180px;width:auto;min-width:0}
+.mc-tool.find input[type=text]{flex:1 1 220px}
+#mcGList:empty{display:none}
+#mcGList.has{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(var(--sh-rgb),.12)}
+.mc-vr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;min-height:40px;border-bottom:1px solid var(--line)}
+.mc-vr:last-child{border-bottom:0}
+.mc-vr.on{background:rgba(var(--ac-rgb),.08);box-shadow:inset 3px 0 0 var(--ac)}
+.mc-vr label{flex:1;min-width:0;display:flex;gap:10px;align-items:center;cursor:pointer;padding:8px 0}
+.mc-vr label b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mc-vr button{padding:3px 12px;font-size:12px;flex:none}
+.mc-vr>p,#mcGList>p{padding:12px;font-size:13px}
+.mc-vr input[type=checkbox]{width:16px;height:16px;flex:none}
+.mc-blank{padding:22px 16px;border:1px dashed var(--line2);border-radius:var(--r-md);text-align:center;color:var(--mu);font-size:13px}
+
+.mc-give{position:sticky;top:0;padding:14px;border:1px solid var(--line2);border-radius:var(--r-md);background:rgba(var(--mc-rgb),.06);display:flex;flex-direction:column;gap:12px}
+.mc-give h2{margin:0}
+.mc-presets{display:flex;gap:6px;flex-wrap:wrap}
+.mc-presets button{padding:2px 10px;font-size:12px;border-radius:var(--r-full)}
+.mc-presets button.on{border-color:var(--ac);color:var(--ac);background:rgba(var(--ac-rgb),.12)}
+.mc-give .mc-amt{height:40px}
+.mc-give .mc-amt input{flex:1;width:auto;font-size:18px}
+.mc-sum{font-size:13px;color:var(--mu);min-height:20px}
+.mc-sum b{color:var(--tx);font-weight:700}
+#mcGBtns{display:flex;flex-direction:column;gap:8px}
+#mcGBtns button{width:100%;text-align:center;white-space:normal}
+#mcGBtns button.pri:disabled{background:rgba(var(--ac-rgb),.25);border-color:transparent;color:var(--mu)}
+#mcGBtns .mc-sec{display:flex;gap:8px}
+#mcGBtns .mc-sec button{flex:1;padding:6px 8px;font-size:12px}
+#mcGRun:empty{display:none}
+#mcGRun p{font-size:13px}
+.mc-prog{height:4px;background:var(--line);margin:8px 0 4px;border-radius:var(--r-full);overflow:hidden}
+.mc-prog i{display:block;height:100%;background:var(--mc);transition:width var(--m-med) var(--m-ease)}
+.mc-hint{font-size:12px;color:var(--mu)}
+
+@media(max-width:1000px){
+ .mc-work{grid-template-columns:1fr}
+ .mc-give{position:static}
+ .mc-flow{grid-template-columns:1fr}
+ .mc-flow li,.mc-flow li:first-child,.mc-flow li:last-child{margin:-1px 0 0;border-radius:0}
+ .mc-flow li:first-child{margin-top:0;border-radius:var(--r-md) var(--r-md) 0 0}
+ .mc-flow li:last-child{border-radius:0 0 var(--r-md) var(--r-md)}
+ .mc-row{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){.mc-prog i{transition:none}}
+
+
+/* ============ Переработка (одна колонка внимания) ============ */
+/* Состояние — тонкая строка, а не большая плашка */
+.mc-state{padding:8px 14px;margin-bottom:16px;max-width:calc(980px + 340px)}
+.mc-st p#mcMsg{font-size:13px}
+.mc-note{display:inline}
+/* Раскладка: слева рабочая область, справа короткая памятка */
+.mc-layout{display:grid;grid-template-columns:minmax(0,980px) minmax(280px,320px);gap:18px;align-items:start}
+.mc-layout:has(#mcHelp[hidden]){grid-template-columns:minmax(0,980px)}
+.mc-main{min-width:0}
+.mc-help[hidden]{display:none}
+.mc-help{position:sticky;top:0;padding:16px 18px}
+.mc-help h2{margin:0 0 14px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}
+.mc-help .mc-more{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+/* Шаги памятки — вертикально, соединены линией */
+.mc-help .mc-flow{display:flex;flex-direction:column;gap:0;margin:0}
+.mc-help .mc-flow li,.mc-help .mc-flow li:first-child,.mc-help .mc-flow li:last-child{margin:0;border:0;border-radius:0;background:none;padding:0 0 16px 40px;min-height:34px}
+.mc-help .mc-flow li:last-child{padding-bottom:0}
+.mc-help .mc-flow li::before{top:0;left:0;transform:none}
+.mc-help .mc-flow li:not(:last-child)::after{content:"";position:absolute;left:11px;top:26px;bottom:2px;width:1px;background:rgba(var(--mc-rgb),.4)}
+
+/* Верх рабочей области: заголовок и «Обновить список» на одной линии */
+.mc-bar{padding-top:0;border-top:0;margin-bottom:14px}
+#memecoins .mc-pane.card{padding:16px 18px}
+
+/* Таблица: Награда | Цена | Мемкоинов за выкуп | кнопки */
+.mc-th,.mc-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 210px 190px;align-items:center;gap:14px}
+.mc-th{padding:0 14px 6px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}
+.mc-th span:nth-child(2){text-align:right}
+.mc-row{margin:0 0 6px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:rgba(var(--ov-rgb),.025)}
+.mc-grp .mc-row:last-child{border-bottom:1px solid var(--line)}
+.mc-row:hover{background:rgba(var(--ov-rgb),.045);border-color:var(--line2)}
+.mc-row.active{border-left:3px solid var(--mc);padding-left:12px;background:rgba(var(--mc-rgb),.06)}
+.mc-cost{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mc-cost .mu{font-size:12px}
+.mc-ctl{justify-content:flex-end;flex-wrap:wrap;row-gap:6px;min-width:0}
+.mc-row.gone{border-color:rgba(var(--warn-rgb),.4)}
+.mc-row.locked{padding-top:8px;padding-bottom:8px;background:none}
+.mc-amt{width:100%;min-width:0;box-sizing:border-box}
+.mc-amt input{flex:1;width:auto;min-width:0}
+.mc-meta .tag.off{color:var(--mu);border-color:var(--line2);background:none}
+.mc-grp{margin-top:18px}
+.mc-th+.mc-grp{margin-top:0}
+.mc-gh{margin-bottom:8px}
+.mc-gh h3{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mu)}
+.mc-gh span{padding:0 7px;line-height:18px;border:1px solid var(--line2);border-radius:var(--r-full);font-size:11px}
+.mc-gnote{margin:0 0 8px}
+.mc-lock{margin-top:20px}
+
+@media(max-width:1320px){
+  .mc-layout,.mc-layout:has(#mcHelp[hidden]){grid-template-columns:minmax(0,1fr)}
+  .mc-help{position:static}
+}
+@media(max-width:900px){
+  .mc-row{grid-template-columns:minmax(0,1fr) auto}
+  .mc-row .mc-amtcell,.mc-row .mc-amt,.mc-row .mc-ctl{grid-column:1/-1}
+  .mc-ctl{justify-content:flex-start}
+}
+
+.mc-amtcell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mc-q{display:flex;gap:4px}.mc-q .mc-qb{flex:1;min-width:0}.mc-qb{height:28px;padding:0 8px;font-size:12px;border:1px solid var(--line2);background:var(--bg);color:var(--mu);border-radius:var(--r-sm);cursor:pointer}.mc-qb:hover{color:var(--tx);border-color:var(--ac)}

@@ -1,0 +1,62 @@
+name: Release
+
+# Установщик собирается при пуше тега вида v1.0.0 (и публикуется в Releases)
+# или вручную: Actions → Release → Run workflow (тогда только артефакт, без релиза).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # Текст лицензионной страницы установщика собирается из TERMS.md, LICENSE и PRIVACY.md.
+      - name: Собрать текст лицензии для установщика
+        run: python tools/gen_installer_license.py
+
+      - name: Собрать установщик
+        run: npm run tauri build
+
+      - name: Найти установщик
+        id: find
+        shell: bash
+        run: |
+          f=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe | head -n 1)
+          echo "path=$f" >> "$GITHUB_OUTPUT"
+          echo "Установщик: $f"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiveAssist-windows-installer
+          path: ${{ steps.find.outputs.path }}
+          if-no-files-found: error
+
+      - name: Опубликовать релиз
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "${{ steps.find.outputs.path }}" \
+            --title "Live Assist $GITHUB_REF_NAME" \
+            --generate-notes \
+            --prerelease

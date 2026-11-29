@@ -1,0 +1,1652 @@
+{
+ "foreign_image_host": {
+  "seq": 30,
+  "id": "s30",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "x",
+    "image": "https://evil.example/e.png",
+    "type": "emote"
+   }
+  ],
+  "ts": 1700000000030
+ },
+ "http_image": {
+  "seq": 31,
+  "id": "s31",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "x",
+    "image": "http://static-cdn.jtvnw.net/e.png",
+    "type": "emote"
+   }
+  ],
+  "ts": 1700000000031
+ },
+ "javascript_image": {
+  "seq": 32,
+  "id": "s32",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "x",
+    "image": "javascript:alert(1)",
+    "type": "gif"
+   }
+  ],
+  "ts": 1700000000032
+ },
+ "html_in_text": {
+  "seq": 33,
+  "id": "s33",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "<b>Evil</b>",
+  "badges": [],
+  "parts": [
+   {
+    "text": "<img src=x onerror=alert(1)>"
+   }
+  ],
+  "ts": 1700000000033
+ },
+ "bidi_and_zalgo": {
+  "seq": 34,
+  "id": "s34",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "a‮b c̀́̂̃̄̅ d"
+   }
+  ],
+  "ts": 1700000000034
+ },
+ "flood": {
+  "seq": 35,
+  "id": "s35",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  ],
+  "ts": 1700000000035
+ },
+ "huge_parts": {
+  "seq": 36,
+  "id": "s36",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "w0 "
+   },
+   {
+    "text": "w1 "
+   },
+   {
+    "text": "w2 "
+   },
+   {
+    "text": "w3 "
+   },
+   {
+    "text": "w4 "
+   },
+   {
+    "text": "w5 "
+   },
+   {
+    "text": "w6 "
+   },
+   {
+    "text": "w7 "
+   },
+   {
+    "text": "w8 "
+   },
+   {
+    "text": "w9 "
+   },
+   {
+    "text": "w10 "
+   },
+   {
+    "text": "w11 "
+   },
+   {
+    "text": "w12 "
+   },
+   {
+    "text": "w13 "
+   },
+   {
+    "text": "w14 "
+   },
+   {
+    "text": "w15 "
+   },
+   {
+    "text": "w16 "
+   },
+   {
+    "text": "w17 "
+   },
+   {
+    "text": "w18 "
+   },
+   {
+    "text": "w19 "
+   },
+   {
+    "text": "w20 "
+   },
+   {
+    "text": "w21 "
+   },
+   {
+    "text": "w22 "
+   },
+   {
+    "text": "w23 "
+   },
+   {
+    "text": "w24 "
+   },
+   {
+    "text": "w25 "
+   },
+   {
+    "text": "w26 "
+   },
+   {
+    "text": "w27 "
+   },
+   {
+    "text": "w28 "
+   },
+   {
+    "text": "w29 "
+   },
+   {
+    "text": "w30 "
+   },
+   {
+    "text": "w31 "
+   },
+   {
+    "text": "w32 "
+   },
+   {
+    "text": "w33 "
+   },
+   {
+    "text": "w34 "
+   },
+   {
+    "text": "w35 "
+   },
+   {
+    "text": "w36 "
+   },
+   {
+    "text": "w37 "
+   },
+   {
+    "text": "w38 "
+   },
+   {
+    "text": "w39 "
+   },
+   {
+    "text": "w40 "
+   },
+   {
+    "text": "w41 "
+   },
+   {
+    "text": "w42 "
+   },
+   {
+    "text": "w43 "
+   },
+   {
+    "text": "w44 "
+   },
+   {
+    "text": "w45 "
+   },
+   {
+    "text": "w46 "
+   },
+   {
+    "text": "w47 "
+   },
+   {
+    "text": "w48 "
+   },
+   {
+    "text": "w49 "
+   },
+   {
+    "text": "w50 "
+   },
+   {
+    "text": "w51 "
+   },
+   {
+    "text": "w52 "
+   },
+   {
+    "text": "w53 "
+   },
+   {
+    "text": "w54 "
+   },
+   {
+    "text": "w55 "
+   },
+   {
+    "text": "w56 "
+   },
+   {
+    "text": "w57 "
+   },
+   {
+    "text": "w58 "
+   },
+   {
+    "text": "w59 "
+   },
+   {
+    "text": "w60 "
+   },
+   {
+    "text": "w61 "
+   },
+   {
+    "text": "w62 "
+   },
+   {
+    "text": "w63 "
+   },
+   {
+    "text": "w64 "
+   },
+   {
+    "text": "w65 "
+   },
+   {
+    "text": "w66 "
+   },
+   {
+    "text": "w67 "
+   },
+   {
+    "text": "w68 "
+   },
+   {
+    "text": "w69 "
+   },
+   {
+    "text": "w70 "
+   },
+   {
+    "text": "w71 "
+   },
+   {
+    "text": "w72 "
+   },
+   {
+    "text": "w73 "
+   },
+   {
+    "text": "w74 "
+   },
+   {
+    "text": "w75 "
+   },
+   {
+    "text": "w76 "
+   },
+   {
+    "text": "w77 "
+   },
+   {
+    "text": "w78 "
+   },
+   {
+    "text": "w79 "
+   },
+   {
+    "text": "w80 "
+   },
+   {
+    "text": "w81 "
+   },
+   {
+    "text": "w82 "
+   },
+   {
+    "text": "w83 "
+   },
+   {
+    "text": "w84 "
+   },
+   {
+    "text": "w85 "
+   },
+   {
+    "text": "w86 "
+   },
+   {
+    "text": "w87 "
+   },
+   {
+    "text": "w88 "
+   },
+   {
+    "text": "w89 "
+   },
+   {
+    "text": "w90 "
+   },
+   {
+    "text": "w91 "
+   },
+   {
+    "text": "w92 "
+   },
+   {
+    "text": "w93 "
+   },
+   {
+    "text": "w94 "
+   },
+   {
+    "text": "w95 "
+   },
+   {
+    "text": "w96 "
+   },
+   {
+    "text": "w97 "
+   },
+   {
+    "text": "w98 "
+   },
+   {
+    "text": "w99 "
+   },
+   {
+    "text": "w100 "
+   },
+   {
+    "text": "w101 "
+   },
+   {
+    "text": "w102 "
+   },
+   {
+    "text": "w103 "
+   },
+   {
+    "text": "w104 "
+   },
+   {
+    "text": "w105 "
+   },
+   {
+    "text": "w106 "
+   },
+   {
+    "text": "w107 "
+   },
+   {
+    "text": "w108 "
+   },
+   {
+    "text": "w109 "
+   },
+   {
+    "text": "w110 "
+   },
+   {
+    "text": "w111 "
+   },
+   {
+    "text": "w112 "
+   },
+   {
+    "text": "w113 "
+   },
+   {
+    "text": "w114 "
+   },
+   {
+    "text": "w115 "
+   },
+   {
+    "text": "w116 "
+   },
+   {
+    "text": "w117 "
+   },
+   {
+    "text": "w118 "
+   },
+   {
+    "text": "w119 "
+   },
+   {
+    "text": "w120 "
+   },
+   {
+    "text": "w121 "
+   },
+   {
+    "text": "w122 "
+   },
+   {
+    "text": "w123 "
+   },
+   {
+    "text": "w124 "
+   },
+   {
+    "text": "w125 "
+   },
+   {
+    "text": "w126 "
+   },
+   {
+    "text": "w127 "
+   },
+   {
+    "text": "w128 "
+   },
+   {
+    "text": "w129 "
+   },
+   {
+    "text": "w130 "
+   },
+   {
+    "text": "w131 "
+   },
+   {
+    "text": "w132 "
+   },
+   {
+    "text": "w133 "
+   },
+   {
+    "text": "w134 "
+   },
+   {
+    "text": "w135 "
+   },
+   {
+    "text": "w136 "
+   },
+   {
+    "text": "w137 "
+   },
+   {
+    "text": "w138 "
+   },
+   {
+    "text": "w139 "
+   },
+   {
+    "text": "w140 "
+   },
+   {
+    "text": "w141 "
+   },
+   {
+    "text": "w142 "
+   },
+   {
+    "text": "w143 "
+   },
+   {
+    "text": "w144 "
+   },
+   {
+    "text": "w145 "
+   },
+   {
+    "text": "w146 "
+   },
+   {
+    "text": "w147 "
+   },
+   {
+    "text": "w148 "
+   },
+   {
+    "text": "w149 "
+   },
+   {
+    "text": "w150 "
+   },
+   {
+    "text": "w151 "
+   },
+   {
+    "text": "w152 "
+   },
+   {
+    "text": "w153 "
+   },
+   {
+    "text": "w154 "
+   },
+   {
+    "text": "w155 "
+   },
+   {
+    "text": "w156 "
+   },
+   {
+    "text": "w157 "
+   },
+   {
+    "text": "w158 "
+   },
+   {
+    "text": "w159 "
+   },
+   {
+    "text": "w160 "
+   },
+   {
+    "text": "w161 "
+   },
+   {
+    "text": "w162 "
+   },
+   {
+    "text": "w163 "
+   },
+   {
+    "text": "w164 "
+   },
+   {
+    "text": "w165 "
+   },
+   {
+    "text": "w166 "
+   },
+   {
+    "text": "w167 "
+   },
+   {
+    "text": "w168 "
+   },
+   {
+    "text": "w169 "
+   },
+   {
+    "text": "w170 "
+   },
+   {
+    "text": "w171 "
+   },
+   {
+    "text": "w172 "
+   },
+   {
+    "text": "w173 "
+   },
+   {
+    "text": "w174 "
+   },
+   {
+    "text": "w175 "
+   },
+   {
+    "text": "w176 "
+   },
+   {
+    "text": "w177 "
+   },
+   {
+    "text": "w178 "
+   },
+   {
+    "text": "w179 "
+   },
+   {
+    "text": "w180 "
+   },
+   {
+    "text": "w181 "
+   },
+   {
+    "text": "w182 "
+   },
+   {
+    "text": "w183 "
+   },
+   {
+    "text": "w184 "
+   },
+   {
+    "text": "w185 "
+   },
+   {
+    "text": "w186 "
+   },
+   {
+    "text": "w187 "
+   },
+   {
+    "text": "w188 "
+   },
+   {
+    "text": "w189 "
+   },
+   {
+    "text": "w190 "
+   },
+   {
+    "text": "w191 "
+   },
+   {
+    "text": "w192 "
+   },
+   {
+    "text": "w193 "
+   },
+   {
+    "text": "w194 "
+   },
+   {
+    "text": "w195 "
+   },
+   {
+    "text": "w196 "
+   },
+   {
+    "text": "w197 "
+   },
+   {
+    "text": "w198 "
+   },
+   {
+    "text": "w199 "
+   },
+   {
+    "text": "w200 "
+   },
+   {
+    "text": "w201 "
+   },
+   {
+    "text": "w202 "
+   },
+   {
+    "text": "w203 "
+   },
+   {
+    "text": "w204 "
+   },
+   {
+    "text": "w205 "
+   },
+   {
+    "text": "w206 "
+   },
+   {
+    "text": "w207 "
+   },
+   {
+    "text": "w208 "
+   },
+   {
+    "text": "w209 "
+   },
+   {
+    "text": "w210 "
+   },
+   {
+    "text": "w211 "
+   },
+   {
+    "text": "w212 "
+   },
+   {
+    "text": "w213 "
+   },
+   {
+    "text": "w214 "
+   },
+   {
+    "text": "w215 "
+   },
+   {
+    "text": "w216 "
+   },
+   {
+    "text": "w217 "
+   },
+   {
+    "text": "w218 "
+   },
+   {
+    "text": "w219 "
+   },
+   {
+    "text": "w220 "
+   },
+   {
+    "text": "w221 "
+   },
+   {
+    "text": "w222 "
+   },
+   {
+    "text": "w223 "
+   },
+   {
+    "text": "w224 "
+   },
+   {
+    "text": "w225 "
+   },
+   {
+    "text": "w226 "
+   },
+   {
+    "text": "w227 "
+   },
+   {
+    "text": "w228 "
+   },
+   {
+    "text": "w229 "
+   },
+   {
+    "text": "w230 "
+   },
+   {
+    "text": "w231 "
+   },
+   {
+    "text": "w232 "
+   },
+   {
+    "text": "w233 "
+   },
+   {
+    "text": "w234 "
+   },
+   {
+    "text": "w235 "
+   },
+   {
+    "text": "w236 "
+   },
+   {
+    "text": "w237 "
+   },
+   {
+    "text": "w238 "
+   },
+   {
+    "text": "w239 "
+   },
+   {
+    "text": "w240 "
+   },
+   {
+    "text": "w241 "
+   },
+   {
+    "text": "w242 "
+   },
+   {
+    "text": "w243 "
+   },
+   {
+    "text": "w244 "
+   },
+   {
+    "text": "w245 "
+   },
+   {
+    "text": "w246 "
+   },
+   {
+    "text": "w247 "
+   },
+   {
+    "text": "w248 "
+   },
+   {
+    "text": "w249 "
+   },
+   {
+    "text": "w250 "
+   },
+   {
+    "text": "w251 "
+   },
+   {
+    "text": "w252 "
+   },
+   {
+    "text": "w253 "
+   },
+   {
+    "text": "w254 "
+   },
+   {
+    "text": "w255 "
+   },
+   {
+    "text": "w256 "
+   },
+   {
+    "text": "w257 "
+   },
+   {
+    "text": "w258 "
+   },
+   {
+    "text": "w259 "
+   },
+   {
+    "text": "w260 "
+   },
+   {
+    "text": "w261 "
+   },
+   {
+    "text": "w262 "
+   },
+   {
+    "text": "w263 "
+   },
+   {
+    "text": "w264 "
+   },
+   {
+    "text": "w265 "
+   },
+   {
+    "text": "w266 "
+   },
+   {
+    "text": "w267 "
+   },
+   {
+    "text": "w268 "
+   },
+   {
+    "text": "w269 "
+   },
+   {
+    "text": "w270 "
+   },
+   {
+    "text": "w271 "
+   },
+   {
+    "text": "w272 "
+   },
+   {
+    "text": "w273 "
+   },
+   {
+    "text": "w274 "
+   },
+   {
+    "text": "w275 "
+   },
+   {
+    "text": "w276 "
+   },
+   {
+    "text": "w277 "
+   },
+   {
+    "text": "w278 "
+   },
+   {
+    "text": "w279 "
+   },
+   {
+    "text": "w280 "
+   },
+   {
+    "text": "w281 "
+   },
+   {
+    "text": "w282 "
+   },
+   {
+    "text": "w283 "
+   },
+   {
+    "text": "w284 "
+   },
+   {
+    "text": "w285 "
+   },
+   {
+    "text": "w286 "
+   },
+   {
+    "text": "w287 "
+   },
+   {
+    "text": "w288 "
+   },
+   {
+    "text": "w289 "
+   },
+   {
+    "text": "w290 "
+   },
+   {
+    "text": "w291 "
+   },
+   {
+    "text": "w292 "
+   },
+   {
+    "text": "w293 "
+   },
+   {
+    "text": "w294 "
+   },
+   {
+    "text": "w295 "
+   },
+   {
+    "text": "w296 "
+   },
+   {
+    "text": "w297 "
+   },
+   {
+    "text": "w298 "
+   },
+   {
+    "text": "w299 "
+   },
+   {
+    "text": "w300 "
+   },
+   {
+    "text": "w301 "
+   },
+   {
+    "text": "w302 "
+   },
+   {
+    "text": "w303 "
+   },
+   {
+    "text": "w304 "
+   },
+   {
+    "text": "w305 "
+   },
+   {
+    "text": "w306 "
+   },
+   {
+    "text": "w307 "
+   },
+   {
+    "text": "w308 "
+   },
+   {
+    "text": "w309 "
+   },
+   {
+    "text": "w310 "
+   },
+   {
+    "text": "w311 "
+   },
+   {
+    "text": "w312 "
+   },
+   {
+    "text": "w313 "
+   },
+   {
+    "text": "w314 "
+   },
+   {
+    "text": "w315 "
+   },
+   {
+    "text": "w316 "
+   },
+   {
+    "text": "w317 "
+   },
+   {
+    "text": "w318 "
+   },
+   {
+    "text": "w319 "
+   },
+   {
+    "text": "w320 "
+   },
+   {
+    "text": "w321 "
+   },
+   {
+    "text": "w322 "
+   },
+   {
+    "text": "w323 "
+   },
+   {
+    "text": "w324 "
+   },
+   {
+    "text": "w325 "
+   },
+   {
+    "text": "w326 "
+   },
+   {
+    "text": "w327 "
+   },
+   {
+    "text": "w328 "
+   },
+   {
+    "text": "w329 "
+   },
+   {
+    "text": "w330 "
+   },
+   {
+    "text": "w331 "
+   },
+   {
+    "text": "w332 "
+   },
+   {
+    "text": "w333 "
+   },
+   {
+    "text": "w334 "
+   },
+   {
+    "text": "w335 "
+   },
+   {
+    "text": "w336 "
+   },
+   {
+    "text": "w337 "
+   },
+   {
+    "text": "w338 "
+   },
+   {
+    "text": "w339 "
+   },
+   {
+    "text": "w340 "
+   },
+   {
+    "text": "w341 "
+   },
+   {
+    "text": "w342 "
+   },
+   {
+    "text": "w343 "
+   },
+   {
+    "text": "w344 "
+   },
+   {
+    "text": "w345 "
+   },
+   {
+    "text": "w346 "
+   },
+   {
+    "text": "w347 "
+   },
+   {
+    "text": "w348 "
+   },
+   {
+    "text": "w349 "
+   },
+   {
+    "text": "w350 "
+   },
+   {
+    "text": "w351 "
+   },
+   {
+    "text": "w352 "
+   },
+   {
+    "text": "w353 "
+   },
+   {
+    "text": "w354 "
+   },
+   {
+    "text": "w355 "
+   },
+   {
+    "text": "w356 "
+   },
+   {
+    "text": "w357 "
+   },
+   {
+    "text": "w358 "
+   },
+   {
+    "text": "w359 "
+   },
+   {
+    "text": "w360 "
+   },
+   {
+    "text": "w361 "
+   },
+   {
+    "text": "w362 "
+   },
+   {
+    "text": "w363 "
+   },
+   {
+    "text": "w364 "
+   },
+   {
+    "text": "w365 "
+   },
+   {
+    "text": "w366 "
+   },
+   {
+    "text": "w367 "
+   },
+   {
+    "text": "w368 "
+   },
+   {
+    "text": "w369 "
+   },
+   {
+    "text": "w370 "
+   },
+   {
+    "text": "w371 "
+   },
+   {
+    "text": "w372 "
+   },
+   {
+    "text": "w373 "
+   },
+   {
+    "text": "w374 "
+   },
+   {
+    "text": "w375 "
+   },
+   {
+    "text": "w376 "
+   },
+   {
+    "text": "w377 "
+   },
+   {
+    "text": "w378 "
+   },
+   {
+    "text": "w379 "
+   },
+   {
+    "text": "w380 "
+   },
+   {
+    "text": "w381 "
+   },
+   {
+    "text": "w382 "
+   },
+   {
+    "text": "w383 "
+   },
+   {
+    "text": "w384 "
+   },
+   {
+    "text": "w385 "
+   },
+   {
+    "text": "w386 "
+   },
+   {
+    "text": "w387 "
+   },
+   {
+    "text": "w388 "
+   },
+   {
+    "text": "w389 "
+   },
+   {
+    "text": "w390 "
+   },
+   {
+    "text": "w391 "
+   },
+   {
+    "text": "w392 "
+   },
+   {
+    "text": "w393 "
+   },
+   {
+    "text": "w394 "
+   },
+   {
+    "text": "w395 "
+   },
+   {
+    "text": "w396 "
+   },
+   {
+    "text": "w397 "
+   },
+   {
+    "text": "w398 "
+   },
+   {
+    "text": "w399 "
+   },
+   {
+    "text": "w400 "
+   },
+   {
+    "text": "w401 "
+   },
+   {
+    "text": "w402 "
+   },
+   {
+    "text": "w403 "
+   },
+   {
+    "text": "w404 "
+   },
+   {
+    "text": "w405 "
+   },
+   {
+    "text": "w406 "
+   },
+   {
+    "text": "w407 "
+   },
+   {
+    "text": "w408 "
+   },
+   {
+    "text": "w409 "
+   },
+   {
+    "text": "w410 "
+   },
+   {
+    "text": "w411 "
+   },
+   {
+    "text": "w412 "
+   },
+   {
+    "text": "w413 "
+   },
+   {
+    "text": "w414 "
+   },
+   {
+    "text": "w415 "
+   },
+   {
+    "text": "w416 "
+   },
+   {
+    "text": "w417 "
+   },
+   {
+    "text": "w418 "
+   },
+   {
+    "text": "w419 "
+   },
+   {
+    "text": "w420 "
+   },
+   {
+    "text": "w421 "
+   },
+   {
+    "text": "w422 "
+   },
+   {
+    "text": "w423 "
+   },
+   {
+    "text": "w424 "
+   },
+   {
+    "text": "w425 "
+   },
+   {
+    "text": "w426 "
+   },
+   {
+    "text": "w427 "
+   },
+   {
+    "text": "w428 "
+   },
+   {
+    "text": "w429 "
+   },
+   {
+    "text": "w430 "
+   },
+   {
+    "text": "w431 "
+   },
+   {
+    "text": "w432 "
+   },
+   {
+    "text": "w433 "
+   },
+   {
+    "text": "w434 "
+   },
+   {
+    "text": "w435 "
+   },
+   {
+    "text": "w436 "
+   },
+   {
+    "text": "w437 "
+   },
+   {
+    "text": "w438 "
+   },
+   {
+    "text": "w439 "
+   },
+   {
+    "text": "w440 "
+   },
+   {
+    "text": "w441 "
+   },
+   {
+    "text": "w442 "
+   },
+   {
+    "text": "w443 "
+   },
+   {
+    "text": "w444 "
+   },
+   {
+    "text": "w445 "
+   },
+   {
+    "text": "w446 "
+   },
+   {
+    "text": "w447 "
+   },
+   {
+    "text": "w448 "
+   },
+   {
+    "text": "w449 "
+   },
+   {
+    "text": "w450 "
+   },
+   {
+    "text": "w451 "
+   },
+   {
+    "text": "w452 "
+   },
+   {
+    "text": "w453 "
+   },
+   {
+    "text": "w454 "
+   },
+   {
+    "text": "w455 "
+   },
+   {
+    "text": "w456 "
+   },
+   {
+    "text": "w457 "
+   },
+   {
+    "text": "w458 "
+   },
+   {
+    "text": "w459 "
+   },
+   {
+    "text": "w460 "
+   },
+   {
+    "text": "w461 "
+   },
+   {
+    "text": "w462 "
+   },
+   {
+    "text": "w463 "
+   },
+   {
+    "text": "w464 "
+   },
+   {
+    "text": "w465 "
+   },
+   {
+    "text": "w466 "
+   },
+   {
+    "text": "w467 "
+   },
+   {
+    "text": "w468 "
+   },
+   {
+    "text": "w469 "
+   },
+   {
+    "text": "w470 "
+   },
+   {
+    "text": "w471 "
+   },
+   {
+    "text": "w472 "
+   },
+   {
+    "text": "w473 "
+   },
+   {
+    "text": "w474 "
+   },
+   {
+    "text": "w475 "
+   },
+   {
+    "text": "w476 "
+   },
+   {
+    "text": "w477 "
+   },
+   {
+    "text": "w478 "
+   },
+   {
+    "text": "w479 "
+   },
+   {
+    "text": "w480 "
+   },
+   {
+    "text": "w481 "
+   },
+   {
+    "text": "w482 "
+   },
+   {
+    "text": "w483 "
+   },
+   {
+    "text": "w484 "
+   },
+   {
+    "text": "w485 "
+   },
+   {
+    "text": "w486 "
+   },
+   {
+    "text": "w487 "
+   },
+   {
+    "text": "w488 "
+   },
+   {
+    "text": "w489 "
+   },
+   {
+    "text": "w490 "
+   },
+   {
+    "text": "w491 "
+   },
+   {
+    "text": "w492 "
+   },
+   {
+    "text": "w493 "
+   },
+   {
+    "text": "w494 "
+   },
+   {
+    "text": "w495 "
+   },
+   {
+    "text": "w496 "
+   },
+   {
+    "text": "w497 "
+   },
+   {
+    "text": "w498 "
+   },
+   {
+    "text": "w499 "
+   }
+  ],
+  "ts": 1700000000036
+ },
+ "unknown_part_type": {
+  "seq": 37,
+  "id": "s37",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "hi",
+    "type": "<script>"
+   }
+  ],
+  "ts": 1700000000037
+ },
+ "bad_event": {
+  "seq": 38,
+  "id": "s38",
+  "platform": "twitch",
+  "kind": "event",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "x"
+   }
+  ],
+  "ts": 1700000000038,
+  "event": {
+   "type": "Bad Type!",
+   "title": "x"
+  }
+ },
+ "bad_colors": {
+  "seq": 39,
+  "id": "s39",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Evil",
+  "badges": [],
+  "parts": [
+   {
+    "text": "x"
+   }
+  ],
+  "ts": 1700000000039,
+  "color": "red;}body{x:y",
+  "tint": "#GGGGGG"
+ }
+}

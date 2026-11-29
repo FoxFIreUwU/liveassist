@@ -1,0 +1,391 @@
+{
+ "plain": {
+  "seq": 1,
+  "id": "s1",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "привет"
+   }
+  ],
+  "ts": 1700000000001
+ },
+ "emote_twitch": {
+  "seq": 2,
+  "id": "s2",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Kappa",
+    "image": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0",
+    "type": "emote",
+    "src": "twitch"
+   },
+   {
+    "text": " ok"
+   }
+  ],
+  "ts": 1700000000002
+ },
+ "emote_old_format": {
+  "seq": 3,
+  "id": "s3",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Kappa",
+    "image": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0"
+   }
+  ],
+  "ts": 1700000000003
+ },
+ "emote_7tv_with_alt": {
+  "seq": 4,
+  "id": "s4",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "EZ",
+    "image": "https://cdn.7tv.app/emote/a/2x.webp",
+    "type": "emote",
+    "src": "7tv",
+    "alts": [
+     {
+      "src": "bttv",
+      "image": "https://cdn.betterttv.net/emote/b/2x"
+     }
+    ]
+   }
+  ],
+  "ts": 1700000000004
+ },
+ "action": {
+  "seq": 5,
+  "id": "s5",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "машет рукой"
+   }
+  ],
+  "ts": 1700000000005,
+  "action": true
+ },
+ "reply": {
+  "seq": 6,
+  "id": "s6",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "отлично"
+   }
+  ],
+  "ts": 1700000000006,
+  "reply": {
+   "author": "Anna",
+   "text": "как дела"
+  }
+ },
+ "first_and_highlight": {
+  "seq": 7,
+  "id": "s7",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "привет"
+   }
+  ],
+  "ts": 1700000000007,
+  "flags": [
+   "first",
+   "highlighted"
+  ]
+ },
+ "gigantified": {
+  "seq": 8,
+  "id": "s8",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Kappa",
+    "image": "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0",
+    "type": "emote",
+    "src": "twitch",
+    "big": true
+   }
+  ],
+  "ts": 1700000000008,
+  "flags": [
+   "gigantified"
+  ]
+ },
+ "cheer": {
+  "seq": 9,
+  "id": "s9",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Cheer100",
+    "type": "cheer",
+    "amount": 100,
+    "image": "https://d3aqoihi2n8ty8.cloudfront.net/actions/cheer/dark/animated/100/2.gif",
+    "src": "twitch"
+   },
+   {
+    "text": " держи"
+   }
+  ],
+  "ts": 1700000000009,
+  "bits": 100,
+  "amount": "100 бит"
+ },
+ "mention_and_link": {
+  "seq": 10,
+  "id": "s10",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "смотри "
+   },
+   {
+    "text": "https://example.com",
+    "type": "link"
+   },
+   {
+    "text": " "
+   },
+   {
+    "text": "@Anna",
+    "type": "mention"
+   }
+  ],
+  "ts": 1700000000010
+ },
+ "gif": {
+  "seq": 11,
+  "id": "s11",
+  "platform": "twitch",
+  "kind": "message",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "cool gif",
+    "type": "gif",
+    "image": "https://media0.giphy.com/media/a/giphy.gif",
+    "src": "twitch"
+   }
+  ],
+  "ts": 1700000000011
+ },
+ "event_sub": {
+  "seq": 12,
+  "id": "s12",
+  "platform": "twitch",
+  "kind": "event",
+  "author": "Fox",
+  "badges": [],
+  "parts": [],
+  "ts": 1700000000012,
+  "event": {
+   "type": "sub",
+   "title": "Подписка",
+   "text": "подписался(-ась) на подписку уровня 1",
+   "paid": true,
+   "tier": "1",
+   "months": 1
+  }
+ },
+ "event_resub_with_text": {
+  "seq": 13,
+  "id": "s13",
+  "platform": "twitch",
+  "kind": "event",
+  "author": "Fox",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Спасибо"
+   }
+  ],
+  "ts": 1700000000013,
+  "event": {
+   "type": "resub",
+   "title": "Продление подписки",
+   "text": "продлил(а) подписку",
+   "paid": true,
+   "months": 12,
+   "streak": 6
+  }
+ },
+ "event_raid": {
+  "seq": 14,
+  "id": "s14",
+  "platform": "twitch",
+  "kind": "event",
+  "author": "Raider",
+  "badges": [],
+  "parts": [],
+  "ts": 1700000000014,
+  "event": {
+   "type": "raid",
+   "title": "Рейд",
+   "text": "пришёл(ла) с рейдом: 42 зрителей",
+   "paid": false,
+   "viewers": 42
+  }
+ },
+ "event_announcement": {
+  "seq": 15,
+  "id": "s15",
+  "platform": "twitch",
+  "kind": "event",
+  "author": "Mod",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Стрим через 5 минут"
+   }
+  ],
+  "ts": 1700000000015,
+  "event": {
+   "type": "announcement",
+   "title": "Объявление",
+   "text": "",
+   "paid": false
+  },
+  "tint": "#00a1ff"
+ },
+ "superchat_tint": {
+  "seq": 16,
+  "id": "s16",
+  "platform": "youtube",
+  "kind": "superchat",
+  "author": "Щедрый",
+  "badges": [],
+  "parts": [
+   {
+    "text": "держи"
+   }
+  ],
+  "ts": 1700000000016,
+  "amount": "₽500.00",
+  "tint": "#00bfa5"
+ },
+ "sticker": {
+  "seq": 17,
+  "id": "s17",
+  "platform": "youtube",
+  "kind": "superchat",
+  "author": "A",
+  "badges": [],
+  "parts": [
+   {
+    "text": "Кот машет лапой",
+    "type": "sticker",
+    "image": "https://lh3.googleusercontent.com/big=s88",
+    "src": "youtube"
+   }
+  ],
+  "ts": 1700000000017,
+  "amount": "$5.00"
+ },
+ "member_new": {
+  "seq": 18,
+  "id": "s18",
+  "platform": "youtube",
+  "kind": "member",
+  "author": "Новичок",
+  "badges": [],
+  "parts": [],
+  "ts": 1700000000018,
+  "event": {
+   "type": "member_new",
+   "title": "Новый участник",
+   "text": "стал(а) участником канала",
+   "paid": true
+  }
+ },
+ "member_milestone": {
+  "seq": 19,
+  "id": "s19",
+  "platform": "youtube",
+  "kind": "member",
+  "author": "Старожил",
+  "badges": [],
+  "parts": [
+   {
+    "text": "люблю канал"
+   }
+  ],
+  "ts": 1700000000019,
+  "event": {
+   "type": "member_milestone",
+   "title": "Веха участника",
+   "text": "участник канала уже 6 мес.",
+   "paid": true,
+   "months": 6
+  }
+ },
+ "member_gift": {
+  "seq": 20,
+  "id": "s20",
+  "platform": "youtube",
+  "kind": "member",
+  "author": "Дарящий",
+  "badges": [],
+  "parts": [],
+  "ts": 1700000000020,
+  "event": {
+   "type": "member_gift",
+   "title": "Подарок: членство",
+   "text": "подарил(а) членств канала: 5",
+   "paid": true,
+   "count": 5
+  }
+ },
+ "system": {
+  "seq": 21,
+  "id": "s21",
+  "platform": "twitch",
+  "kind": "system",
+  "author": "",
+  "badges": [],
+  "parts": [
+   {
+    "text": "badguy получил(а) таймаут (600 сек)"
+   }
+  ],
+  "ts": 1700000000021
+ }
+}

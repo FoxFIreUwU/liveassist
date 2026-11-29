@@ -1,0 +1,17 @@
+# зависимости и сборка
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+dist/
+
+# логи, кэши, вывод тестов
+*.log
+__pycache__/
+*.pyc
+tests/out/
+
+# система и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

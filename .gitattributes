@@ -1,0 +1,9 @@
+* text=auto
+
+# файлы, которые нельзя трогать при смене переводов строк
+src-tauri/windows/license.txt binary
+*.bmp binary
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary

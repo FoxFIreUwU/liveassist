@@ -1,0 +1,49 @@
+/* interactive.css — вкладки «Аукцион» и «Колесо фортуны» (js/interactive.js) */
+.iw{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:14px;align-items:start}
+.iw-main,.iw-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media(max-width:1000px){.iw{grid-template-columns:1fr}}
+.ia-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.ia-h h2{margin:0}
+.ia-add{display:flex;gap:8px;margin-top:12px}.ia-add button{flex:none}
+.ia-sw{display:flex;gap:10px;align-items:center;color:var(--mu);cursor:pointer;margin:6px 0}
+.ia-cmd{font-size:12px;margin-top:8px;line-height:1.55}.ia-cmd code{color:var(--ac);background:rgba(var(--ac-rgb),.1);padding:1px 6px;border-radius:4px}
+/* — сцена аукциона — */
+.ia-stage{position:relative;text-align:center;padding:22px 18px 18px;overflow:hidden;background:radial-gradient(520px 220px at 50% 0,rgba(var(--ac-rgb),.14),transparent),var(--panel)}
+.ia-stage[data-s=run]{border-color:rgba(var(--ok-rgb),.45)}.ia-stage[data-s=done]{border-color:var(--ac)}
+.ia-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:24px}
+.ia-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 12px;border-radius:99px;border:1px solid var(--line2);color:var(--mu)}
+.ia-chip:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+[data-s=run] .ia-chip{color:var(--ok);border-color:rgba(var(--ok-rgb),.5)}[data-s=run] .ia-chip:before{animation:iap 1s infinite alternate}
+[data-s=pause] .ia-chip{color:var(--warn);border-color:var(--warn)}[data-s=done] .ia-chip{color:var(--ac);border-color:var(--ac)}
+@keyframes iap{to{opacity:.25}}
+.ia-t{font-size:clamp(46px,7vw,84px);font-weight:800;line-height:1.05;margin:14px 0 10px;letter-spacing:.02em}
+[data-s=run] .ia-t.low{color:var(--err);animation:iap .6s infinite alternate}
+.ia-prog{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin:0 auto 16px;max-width:520px}
+.ia-prog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ac),var(--ac-hi));border-radius:99px;transition:width .5s linear}
+.ia-ctl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.ia-ctl button{min-width:120px}
+.ia-win{text-align:center;margin-top:16px;animation:iaw 1.6s infinite alternate}@keyframes iaw{to{box-shadow:0 0 28px rgba(var(--ac-rgb),.45)}}
+.ia-win .big{color:var(--ac);font-size:30px}.ia-win .ia-wb{margin-top:10px}
+/* — лоты — */
+.ial{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);border-radius:var(--r-md);background:rgba(var(--ov-rgb),.02);overflow:hidden;transition:border-color .25s,transform .25s}
+.ial>i.f{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(var(--ac-rgb),.22),rgba(var(--ac-rgb),.04));transition:width .6s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.ial>*:not(.f){position:relative}
+.ial.top{border-color:var(--ac)}.ial.bump{animation:iab .6s}@keyframes iab{35%{transform:scale(1.015);box-shadow:0 0 20px rgba(var(--ac-rgb),.4)}}
+.ial .rk{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--line);color:var(--mu)}
+.ial.top .rk{background:var(--ac);color:var(--on-ac)}
+.ial .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ial .nm small{color:var(--mu);font-weight:400;margin-left:8px}
+.ial .vv{font-weight:700;font-size:17px;display:flex;gap:10px;align-items:center}
+.ial button{padding:0 9px;height:26px}
+.ia-emp{color:var(--mu);padding:10px 0}
+/* — колесо — */
+.iw-wheel{text-align:center;background:radial-gradient(560px 380px at 50% 20%,rgba(var(--ac-rgb),.16),transparent),var(--panel)}
+.iw-box{position:relative;width:min(100%,520px);margin:0 auto}.iw-box canvas{width:100%;height:auto;display:block;cursor:pointer;touch-action:manipulation}
+.iw-res{margin:8px 0 12px;min-height:62px}
+.iw-res small{display:block;font-size:12px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.iw-res .win{color:var(--ac);animation:iaw 1.2s infinite alternate;display:inline-block;padding:2px 16px;border-radius:99px}
+.iw-pw{max-width:520px;margin:0 auto;text-align:left}
+.iw-go{width:100%;padding:13px;margin-top:12px;touch-action:none;user-select:none;font-size:15px}.iw-go.mx{animation:iap .35s infinite alternate}
+.iw-opts{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;margin-top:10px}
+.iw-help{font-size:12px;margin-top:6px}
+.iws{display:grid;grid-template-columns:14px minmax(0,1fr) 64px 28px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.iws:last-child{border:0}.iws i{width:12px;height:12px;border-radius:4px}
+.iws input[type=text]{padding:5px 8px}.iws input[type=number]{padding:5px 6px;text-align:center}.iws button{padding:0;height:28px}
+.iw-bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}

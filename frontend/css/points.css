@@ -1,0 +1,137 @@
+/* points.css — раздел «Баллы»: редактор сценариев нодами и связями (js/points.js).
+   Ноды двигаются, связи создаются и сохраняются на этом компьютере; сценарии запускает Rust (src-tauri/src/flows). */
+.pt-badge{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border:1px solid var(--warn);padding:1px 7px;margin-left:8px;vertical-align:middle}
+/* Верхняя панель: сценарий | отмена | тест, копия, удаление | переключатель — одна аккуратная строка из склеенных групп */
+.pt-bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pt-grp{display:flex;align-items:stretch}
+.pt-grp>*{margin:0;height:34px;box-sizing:border-box}
+.pt-grp>*+*{margin-left:-1px}
+.pt-grp>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;white-space:nowrap}
+.pt-grp>button:hover,.pt-grp>select:hover{position:relative;z-index:1}
+.pt-sc select{width:200px;max-width:210px}
+.pt-bar button:disabled{opacity:.4;cursor:default}.pt-bar button:disabled:hover{border-color:var(--line2)}
+.pt-test:not(:disabled){color:var(--ac);border-color:rgba(var(--ac-rgb),.55)}
+.pt-test:not(:disabled):hover{background:rgba(var(--ac-rgb),.12);border-color:var(--ac)}
+.pt-del:hover{color:var(--err);border-color:var(--err)}
+#ptUndo,#ptRedo{padding:0 11px}
+.pt-bar .pt-sw{display:inline-flex;align-items:center;gap:10px;height:34px;box-sizing:border-box;margin:0;padding:0 14px 0 10px;color:var(--mu);background:rgba(var(--ov-rgb),.03);border:1px solid var(--line2);flex:none}
+.pt-bar .pt-sw[aria-checked="true"]{color:var(--tx);border-color:rgba(var(--ac-rgb),.55);background:rgba(var(--ac-rgb),.08)}
+.pt-bar .pt-sw span{min-width:66px;text-align:left}
+#points .ph{align-items:flex-start;flex-wrap:wrap}
+.pt-pick{display:flex;gap:8px;align-items:center;margin:-2px 0 10px}
+.pt-pick button{flex:none;padding:5px 12px}
+.pt-pick .mu{font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pt-sw i{width:34px;height:18px;background:var(--line2);position:relative;display:inline-block}
+.pt-sw i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;background:var(--mu)}
+.pt-sw[aria-checked="true"] i{background:var(--ac-fill,var(--ac))}.pt-sw[aria-checked="true"] i::after{left:auto;right:2px;background:var(--on-ac)}
+.pt-note{margin:-6px 0 12px;font-size:13px}
+/* Страница «Баллы» занимает всё окно и подстраивается под его размер: общей полосы прокрутки нет */
+main:has(#points.on){overflow:hidden}
+#points.on{display:flex;flex-direction:column;height:100%;box-sizing:border-box;min-height:0}
+#points .ph{flex:none;margin-bottom:12px}#points .pt-note{flex:none}
+.pt-wrap{flex:1;min-height:0;display:grid;grid-template-columns:184px minmax(0,1fr) 236px;border:1px solid var(--line);background:var(--bg2)}
+.pt-pal{padding:4px 12px 12px;overflow:auto;border-right:1px solid var(--line)}
+.pt-pal h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mu);margin:14px 0 6px;font-weight:600}
+.pt-pal .pi{border:1px solid var(--line);border-left:3px solid var(--c);padding:7px 9px;margin-bottom:6px;background:var(--panel);cursor:grab;user-select:none;touch-action:none}
+.pt-pal .pi:hover,.pt-pal .pi:focus-visible{border-color:var(--c);outline:none}
+.pt-pal .pi b{display:block;font-size:13px;font-weight:600}.pt-pal .pi small{display:block;color:var(--mu);font-size:11px}
+.pt-ghost{position:fixed;z-index:9999;pointer-events:none;border:1px solid var(--c);border-left:3px solid var(--c);background:var(--panel);padding:6px 12px;font-size:13px;font-weight:600;opacity:.92;box-shadow:0 4px 18px rgba(var(--sh-rgb),.5)}
+.pt-cvw{position:relative;min-width:0;min-height:0}
+.pt-cv{position:absolute;left:0;top:0;right:0;bottom:0;overflow:clip;cursor:grab;background-image:radial-gradient(rgba(var(--ov-rgb),.07) 1px,transparent 1px);background-size:22px 22px}
+.pt-cv.pan{cursor:grabbing}
+.pt-sz{position:absolute;left:0;top:0;right:0;bottom:0}
+.pt-in{position:absolute;left:0;top:0;width:1px;height:1px;transform-origin:0 0}
+.pt-in svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.pt-in path.v{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;filter:drop-shadow(0 0 4px currentColor)}
+.pt-in path.v.on{stroke-width:4.5}
+.pt-in path.h{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.pt-in path.tmp{fill:none;stroke:currentColor;stroke-width:2.5;stroke-dasharray:6 5;stroke-linecap:round}
+.nd{position:absolute;width:168px;background:var(--panel);border:1px solid var(--line2);border-top:3px solid var(--c);box-shadow:0 4px 18px rgba(var(--sh-rgb),.45);cursor:grab;user-select:none;touch-action:none}
+.nd.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 18px rgba(var(--ov-rgb),.12)}
+.nd.drag{cursor:grabbing;z-index:5;box-shadow:0 0 0 1px var(--c),0 10px 28px rgba(var(--sh-rgb),.6)}
+.nd h4{height:29px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.nd h4 em{font-style:normal;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn)}
+.nd .nb{padding:6px 0 8px}
+.nd .pr{height:28px;display:flex;align-items:center;padding:0 14px;font-size:12px;color:var(--mu);position:relative;white-space:nowrap;overflow:visible}
+.nd .pr.t{color:var(--tx);opacity:.8;overflow:hidden}
+.nd .pr.t .tx{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.nd .pr.o{justify-content:flex-end}
+.nd .pp{position:absolute;top:50%;margin-top:-7px;width:14px;height:14px;box-sizing:border-box;border:2px solid var(--c);background:var(--bg);border-radius:50%;cursor:crosshair}
+.nd .pp::after{content:"";position:absolute;left:-6px;right:-6px;top:-6px;bottom:-6px}
+.nd .pp.in{left:-8px}.nd .pp.out{right:-8px}
+.nd .pp.ln{background:var(--c)}
+.nd .pp:hover{box-shadow:0 0 0 4px rgba(var(--ov-rgb),.14)}
+.pt-linking-r .nd .pp.out{box-shadow:0 0 0 3px rgba(var(--ov-rgb),.2)}
+.pt-linking .nd .pp.in{box-shadow:0 0 0 3px rgba(var(--ov-rgb),.2)}
+.pt-linking .nd,.pt-linking-r .nd{cursor:crosshair}
+.nd.stub{border-style:dashed;border-top-style:solid;opacity:.7}
+.pt-insp{border-left:1px solid var(--line);padding:12px 14px;overflow:auto}
+.pt-insp .pt-ih{font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+.pt-insp h2{margin-bottom:8px}
+.pt-insp .fl{margin-bottom:10px}
+.pt-hint{font-size:11px;color:var(--mu);margin:-4px 0 10px}
+.pt-bad{margin-top:12px;border:1px solid var(--warn);padding:8px 10px;color:var(--warn);font-size:12px}
+.pt-bad div+div{margin-top:4px}
+.pt-insp .pt-rm{margin-top:14px;width:100%}
+.pt-tip{margin-top:14px;border:1px solid var(--line);padding:10px;color:var(--mu);font-size:12px;background:var(--panel)}
+/* Узкое окно (до 1100 px): инспектор уходит вниз отдельной строкой и по умолчанию свёрнут до заголовка, холст получает всё место.
+   Нажатие на заголовок «Инспектор» (points.js) раскрывает его; строки сетки не перекрываются. */
+@media (max-width:1100px){
+  .pt-wrap{grid-template-columns:160px minmax(0,1fr);grid-template-rows:minmax(180px,1fr) auto}
+  .pt-insp{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);max-height:min(200px,32vh)}
+  .pt-ih{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center}
+  .pt-ih::after{content:"▾";font-size:12px}
+  .pt-ih:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+  .pt-wrap.insp-off .pt-ih::after{content:"▴"}
+  .pt-wrap.insp-off .pt-insp{overflow:hidden;padding-top:8px;padding-bottom:8px}
+  .pt-wrap.insp-off .pt-insp>:not(.pt-ih){display:none}
+  .pt-wrap.insp-off .pt-ih{margin-bottom:0}
+}
+.pt-zm{position:absolute;right:18px;bottom:18px;display:flex;gap:1px;background:var(--line2);border:1px solid var(--line2);z-index:3}
+.pt-zm button{background:var(--panel);border:0;padding:5px 10px;min-width:34px;font-size:13px;flex:none}
+.pt-zm button:hover{background:var(--bg2)}
+.pt-mq{position:absolute;z-index:6;pointer-events:none;border:1px solid var(--ac);background:rgba(var(--ac-rgb),.12)}
+.pt-insp .pt-mb{margin-top:8px}
+.pt-tip b{display:block;margin-bottom:6px;color:var(--tx);font-weight:600}.pt-tip div+div{margin-top:3px}
+
+/* Справка над редактором: свёрнута в «Как пользоваться», чтобы холст не терял высоту */
+.pt-how{flex:none;margin:-4px 0 12px;font-size:13px}
+.pt-how>summary{cursor:pointer;color:var(--mu);width:max-content;list-style:none;display:flex;align-items:center;gap:6px}
+.pt-how>summary::-webkit-details-marker{display:none}
+.pt-how>summary::before{content:'›';display:inline-block;width:10px;transition:transform .15s}
+.pt-how[open]>summary::before{transform:rotate(90deg)}
+.pt-how>summary:hover{color:var(--ac)}
+.pt-how>summary:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.pt-how .pt-note{margin:6px 0 0}
+
+/* Стиль «Мягкий» (data-style="soft" на <html>): ноды и панели слегка скруглены. В «Строгом» переменные равны 0, вид прежний.
+   Кружки-порты (.pp) и линии связей не трогаем. Цветная полоска ноды — её верхняя рамка, она сама повторяет скругление угла. */
+.nd,.pt-pal .pi,.pt-ghost{border-radius:var(--r-md)}
+.pt-zm,.pt-zm button,.pt-bad,.pt-tip{border-radius:var(--r-sm)}
+.pt-zm{overflow:hidden}
+.pt-zm button{border-radius:0}
+
+/* Этап 7: пункты «скоро» в палитре — приглушены, без перетаскивания */
+.pt-pal .pi.soon{opacity:.45;cursor:not-allowed;border-left-color:var(--line2)}
+.pt-pal .pi.soon:hover,.pt-pal .pi.soon:focus-visible{border-color:var(--line)}
+
+/* Переключатель «Включён» (.pt-sw): слегка скруглённый в «Мягком», квадратный в «Строгом» */
+.pt-sw i{border-radius:var(--r-sm)}.pt-sw i::after{border-radius:var(--r-xs)}
+
+/* Нода с проблемой: пунктирная рамка в цвет предупреждения и значок ⚠ в заголовке (подробность — во всплывающей подсказке и в инспекторе) */
+.nd.bad{border-color:var(--warn);border-style:dashed;border-top-style:solid}
+.nd.bad.sel{border-style:solid}
+.nd .wn{flex:none;font-size:13px;line-height:1;color:var(--warn);cursor:help}
+.pt-insp .pt-mb{margin:0 0 8px}
+.pt-chk{display:flex;align-items:center;gap:6px;margin:6px 0}
+.pt-chk input{width:auto;margin:0}
+
+/* Подсказки «?» (тот же значок и окошко, что у заголовка «Слои» в «Оверлее»; окошко общее и рисуется поверх всего) */
+.pt-cap{display:flex;align-items:center;gap:7px}
+.pt-insp h2 .qh{display:inline-grid;margin-left:8px;vertical-align:middle}
+.pt-keys{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px;color:var(--mu)}
+.qt.pt-float{position:fixed;left:0;top:0;transform:none;z-index:10000;white-space:pre-line;transition:opacity var(--m-med) var(--m-ease),visibility 0s}
+.qt.pt-float.on{opacity:1;visibility:visible}
+.nd .wn{cursor:help}
+
+.pt-sc #ptPre{width:auto;min-width:124px;max-width:160px}
