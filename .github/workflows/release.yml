@@ -16,6 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Тег v1.2.3 должен совпадать с версией в проекте, иначе установщик получит не то имя.
+      - name: Проверить версию
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for f in package.json src-tauri/tauri.conf.json; do
+            v=$(grep -m1 '"version"' "$f" | sed -E 's/.*"version": *"([^"]+)".*/\1/')
+            [ "$v" = "$tag" ] || { echo "::error::Тег $GITHUB_REF_NAME, а в $f версия $v"; exit 1; }
+          done
+          v=$(grep -m1 '^version' src-tauri/Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')
+          [ "$v" = "$tag" ] || { echo "::error::Тег $GITHUB_REF_NAME, а в src-tauri/Cargo.toml версия $v"; exit 1; }
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -58,5 +71,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "${{ steps.find.outputs.path }}" \
             --title "Live Assist $GITHUB_REF_NAME" \
-            --generate-notes \
-            --prerelease
+            --generate-notes
