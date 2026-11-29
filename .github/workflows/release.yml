@@ -44,6 +44,8 @@ jobs:
 
       # Текст лицензионной страницы установщика собирается из TERMS.md, LICENSE и PRIVACY.md.
       - name: Собрать текст лицензии для установщика
+        env:
+          PYTHONUTF8: "1"
         run: python tools/gen_installer_license.py
 
       - name: Собрать установщик
