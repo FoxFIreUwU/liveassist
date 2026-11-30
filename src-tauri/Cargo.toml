@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Live Assist (StreamAssist) — программа для стримеров"
 authors = ["FoxFire Teams"]
 edition = "2021"
+license = "GPL-3.0-only"
 
 [build-dependencies]
 tauri-build = { version = "1", features = [] }
